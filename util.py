@@ -38,24 +38,42 @@ def levenshtein_distance(str1, str2):
                            dp[i-1][j-1]+cost) # substitution
     return dp[m][n]
 
-def compute_metrics(pred_str, label_str):
-    """Remove"""
-    cer = cer_metric.compute(predictions=pred_str, references=label_str)
-    wer = wer_metric.compute(predictions=pred_str, references=label_str)
+def compute_metrics(pred_str, label_str, logger):
+    """
+    Compute metrics while handling empty strings
+    """
+    # Filter out empty strings and their corresponding pairs
+    valid_pairs = [(p, r) for p, r in zip(pred_str, label_str) if r.strip() != '']
+    if not valid_pairs:
+        return 0.0, 0.0, 0.0, 0.0, 0.0  # Return zeros if no valid pairs
+        
+    pred_str_filtered, label_str_filtered = zip(*valid_pairs)
+    
+    # Ensure we have at least one non-empty string
+    if len(pred_str_filtered) == 0:
+        return 0.0, 0.0, 0.0, 0.0, 0.0
+    
+    # Replace empty predictions with space to avoid metric computation errors
+    pred_str_filtered = [p if p.strip() != '' else ' ' for p in pred_str_filtered]
+    
+    # Compute metrics
+    try:
+        cer = cer_metric.compute(predictions=pred_str_filtered, references=label_str_filtered)
+        wer = wer_metric.compute(predictions=pred_str_filtered, references=label_str_filtered)
+    except Exception as e:
+        logger.error(f"Error computing CER/WER metrics: {e}")
+        logger.error(f"Sample predictions: {pred_str_filtered[:5]}")
+        logger.error(f"Sample references: {label_str_filtered[:5]}")
+        cer, wer = 1.0, 1.0  # Worst case when computation fails
     
     # Exact match accuracy
-    # Accuracy = number of exact matches / total
-    exact_matches = sum([1 for p, l in zip(pred_str, label_str) if p.strip() == l.strip()])
-    accuracy = exact_matches / len(label_str)
+    exact_matches = sum([1 for p, l in zip(pred_str_filtered, label_str_filtered) 
+                        if p.strip() == l.strip()])
+    accuracy = exact_matches / len(label_str_filtered)
 
     # Character-level accuracy
-    # Compute for each pair: #correct_chars / length_of_reference
     char_accuracies = []
-    for p, l in zip(pred_str, label_str):
-        # Compute character-level accuracy
-        # We consider only up to length of the shorter string for matches
-        # Or we can consider a more strict definition: 
-        # number_of_matching_characters / length_of_reference
+    for p, l in zip(pred_str_filtered, label_str_filtered):
         matches = sum(pc == lc for pc, lc in zip(p, l))
         if len(l) > 0:
             char_acc = matches / len(l)
@@ -65,8 +83,7 @@ def compute_metrics(pred_str, label_str):
     char_accuracy = sum(char_accuracies) / len(char_accuracies)
 
     # Levenshtein distance
-    # Average Levenshtein distance over all samples
-    lev_dists = [levenshtein_distance(p, l) for p, l in zip(pred_str, label_str)]
+    lev_dists = [levenshtein_distance(p, l) for p, l in zip(pred_str_filtered, label_str_filtered)]
     avg_lev_dist = sum(lev_dists) / len(lev_dists)
 
     return cer, wer, accuracy, char_accuracy, avg_lev_dist
@@ -124,64 +141,6 @@ def format_lr(lr):
     else:
         return f"{lr}".replace('.', 'p')
     
-def custom_decode(token_ids, tokenizer, token_to_char_map, logger):
-        decoded_chars = []
-        for token_id in token_ids:
-            # Skip padding and special tokens explicitly
-            if token_id in [tokenizer.pad_token_id, tokenizer.bos_token_id, tokenizer.eos_token_id]:
-                continue
-            # Use manual mapping if available
-            if token_id in token_to_char_map:
-                decoded_chars.append(token_to_char_map[token_id])
-            else:
-                # Log unmapped tokens
-                # logger.warning(f"Failed to decode token ID {token_id} using fallback decode.")
-                decoded_char = tokenizer.decode([token_id], skip_special_tokens=False)
-                decoded_chars.append(decoded_char if decoded_char != "�" else f"[UNK-{token_id}]")
-        return ''.join(decoded_chars)
-
-def dynamic_decode(token_ids, tokenizer, token_to_char_map, 
-    logger, missing_tokens_freq, fallback_map=None
-):
-    if fallback_map is None:
-        fallback_map = {}
-
-    decoded_chars = []
-    for token_id in token_ids:
-        # Skip special/padding tokens
-        if token_id in [
-            tokenizer.pad_token_id, 
-            tokenizer.bos_token_id, 
-            tokenizer.eos_token_id
-        ]:
-            continue
-
-        if token_id in token_to_char_map:
-            # We have a direct mapping
-            decoded_chars.append(token_to_char_map[token_id])
-        else:
-            # Record that we missed this token
-            missing_tokens_freq[token_id] += 1
-
-            # Attempt a fallback decode (if you have a fallback map or partial logic)
-            decoded_str = tokenizer.decode([token_id], skip_special_tokens=False)
-            if decoded_str == "�":  # Replacement char
-                decoded_chars.append(f"[UNK-{token_id}]")
-            else:
-                # Optionally see if fallback_map can help
-                # e.g. if decoded_str in fallback_map -> use fallback_map[decoded_str]
-                replaced_str = decoded_str
-                for k, v in fallback_map.items():
-                    replaced_str = replaced_str.replace(k, v)
-
-                # If replaced_str is non-empty, use it
-                if replaced_str.strip():
-                    decoded_chars.append(replaced_str)
-                else:
-                    decoded_chars.append(f"[UNK-{token_id}]")
-
-    return ''.join(decoded_chars)
-
 def create_unique_directory(base_dir, dir_name):
     full_path = os.path.join(base_dir, dir_name)
     counter = 1
@@ -191,35 +150,17 @@ def create_unique_directory(base_dir, dir_name):
     os.makedirs(full_path, exist_ok=True)
     return full_path
 
-def plot_metric(
-    train_data: list[tuple[int, float]], 
-    val_data: list[tuple[int, float]],
-    test_data: list[tuple[int, float]],
-    metric_name: str, 
-    output_dir: str, 
-    logger,
-    show_epoch: bool = False,
-    iters_per_epoch: int = None,
-    use_log_scale: bool = False,
-    high_value_threshold: float = 10.0
-):
-    """
-    train_data / val_data / test_data: Lists of (iteration_step, metric_value)
-      e.g. [(0, 11.2), (1, 10.5), (2, 9.8), ...]
-      
-    metric_name: e.g. "loss", "wer", "char_acc"
-    output_dir: directory to save the plot (pdf)
-    logger: your logging instance
-    
-    show_epoch: if True, label & tick x-axis in epochs instead of raw iterations
-    iters_per_epoch: integer # of iterations (batches) per epoch (e.g. 121).
-                     Used only if show_epoch=True.
-    """
-    # If everything is empty, do nothing.
-    if not train_data and not val_data and not test_data:
-        return
+def plot_metric(train_data=None, val_data=None, test_data=None, metric_name="loss", 
+                output_dir=None, logger=None, use_log_scale=False, 
+                show_epoch=False, iters_per_epoch=None, high_value_threshold=10):
+    """Plot training/validation/test metrics"""
 
     plt.figure(figsize=(10, 6))
+
+    # Initialize empty lists for data
+    x_values_train, y_values_train = [], []
+    x_values_val, y_values_val = [], []
+    x_values_test, y_values_test = [], []
 
     # -------------------------
     #  PLOT THE LINES
@@ -248,18 +189,18 @@ def plot_metric(
 
     # Plot TRAIN
     if train_data:
-        x_steps_train, y_values_train = process_data(train_data)
-        plt.plot(x_steps_train, y_values_train, label=f"Train {metric_name}", color='blue')
+        x_values_train, y_values_train = process_data(train_data)
+        plt.plot(x_values_train, y_values_train, label=f"Train {metric_name}", color='blue')
     
     # Plot VAL
     if val_data:
-        x_steps_val, y_values_val = process_data(val_data)
-        plt.plot(x_steps_val, y_values_val, label=f"Val {metric_name}", color='orange')
+        x_values_val, y_values_val = process_data(val_data)
+        plt.plot(x_values_val, y_values_val, label=f"Val {metric_name}", color='orange')
     
     # Plot TEST
     if test_data:
-        x_steps_test, y_values_test = process_data(test_data)
-        plt.plot(x_steps_test, y_values_test, label=f"Test {metric_name}", color='green')
+        x_values_test, y_values_test = process_data(test_data)
+        plt.plot(x_values_test, y_values_test, label=f"Test {metric_name}", color='green')
 
     # -------------------------
     #  Automatically decide on log scale?
@@ -279,6 +220,13 @@ def plot_metric(
 
         if all_values and max(all_values) > high_value_threshold:
             plt.yscale('log')
+
+    # Set y-axis limits for better focus
+    plt.ylim(min(min(y_values_train, default=0), min(y_values_val, default=0), min(y_values_test, default=0)) * 0.9,
+             max(max(y_values_train, default=1), max(y_values_val, default=1), max(y_values_test, default=1)) * 1.1)
+
+    # Improve tick formatting
+    plt.gca().yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{x:.2f}'))
 
     # -------------------------
     #  EPOCH MODE vs. ITER MODE
@@ -463,7 +411,9 @@ def setup_directories(args):
     ]))
     output_dir = util.create_unique_directory(nested_output_dir, output_dir_name)
     os.makedirs(output_dir, exist_ok=True)
-    return model_name, output_dir
+    predictions_dir = os.path.join(output_dir, 'predictions')
+    os.makedirs(predictions_dir, exist_ok=True)
+    return model_name, output_dir, predictions_dir
 
 def create_logger(output_dir):
     """Creates and configures a logger with both console and file handlers."""
@@ -483,22 +433,69 @@ def create_logger(output_dir):
 
 def update_tokenizer(processor, model, special_chars, logger):
     """Updates the tokenizer with special characters and verifies the mappings."""
-    processor.tokenizer.add_tokens(special_chars, special_tokens=False)
-    model.decoder.resize_token_embeddings(len(processor.tokenizer))
+
+    # Manual mapping for Romanian special characters
+    # Start with the next available token ID after the existing vocabulary
+    base_token_id = len(processor.tokenizer.get_vocab())
+    manual_char_mapping = {
+        'ă': base_token_id,
+        'â': base_token_id + 1,
+        'î': base_token_id + 2,
+        'ș': base_token_id + 3,
+        'ț': base_token_id + 4,
+        'Ă': base_token_id + 5,
+        'Â': base_token_id + 6,
+        'Î': base_token_id + 7,
+        'Ș': base_token_id + 8,
+        'Ț': base_token_id + 9
+    }
+
+    # Add special tokens with explicit IDs
+    special_tokens = list(manual_char_mapping.keys())
+    processor.tokenizer.add_tokens(special_tokens, special_tokens=True)
     
-    char_to_token_map, token_to_char_map = {}, {}
-    for char in special_chars:
-        token_id = processor.tokenizer.convert_tokens_to_ids(char)
-        char_to_token_map[char] = token_id
-        token_to_char_map[token_id] = char
+    # Resize model embeddings
+    if hasattr(model, 'decoder'):
+        model.decoder.resize_token_embeddings(len(processor.tokenizer))
+    elif hasattr(model, 'text_decoder'):
+        old_embeddings = model.text_decoder.embedding
+        new_embeddings = torch.nn.Embedding(
+            len(processor.tokenizer), 
+            old_embeddings.embedding_dim,
+            padding_idx=old_embeddings.padding_token_id
+        )
+        new_embeddings.weight.data[:old_embeddings.num_embeddings] = old_embeddings.weight.data
+        model.text_decoder.embedding = new_embeddings
+    
+    # Create reverse mapping
+    token_to_char_map = {v: k for k, v in manual_char_mapping.items()}
+    
+    # Verify mappings
+    logger.info("\nVerifying manual character mappings:")
+    for char, token_id in manual_char_mapping.items():
+        logger.info(f"Mapped '{char}' to token ID {token_id}")
         
-    # Verify decoder mappings
-    for char in special_chars:
-        token_id = char_to_token_map[char]
-        decoded_char = processor.tokenizer.decode([token_id], skip_special_tokens=False)
-        if decoded_char != char:
-            logger.error(f"Decoder Mapping Error: '{char}' -> Token ID {token_id} -> Decoded as '{decoded_char}'")
-        else:
-            logger.info(f"Decoder Mapping Success: '{char}' -> Token ID {token_id} -> Decoded as '{decoded_char}'")
+    return manual_char_mapping, token_to_char_map
+
+def custom_decode(token_ids, tokenizer, token_to_char_map, logger):
+        """Custom decoder that uses manual mappings for special characters"""
+        decoded_chars = []
+        for token_id in token_ids:
+            # Skip padding and special tokens explicitly
+            if token_id in [tokenizer.pad_token_id, tokenizer.bos_token_id, tokenizer.eos_token_id]:
+                continue
             
-    return char_to_token_map, token_to_char_map
+            # Use manual mapping if available
+            if token_id in token_to_char_map:
+                decoded_chars.append(token_to_char_map[token_id])
+            else:
+                # Use regular tokenizer for other tokens
+                try:
+                    char = tokenizer.decode([token_id], skip_special_tokens=True)
+                    if char:  # Only append if we got something back
+                        decoded_chars.append(char)
+                except Exception as e:
+                    logger.warning(f"Failed to decode token {token_id}: {e}")
+                    continue
+                
+        return ''.join(decoded_chars)

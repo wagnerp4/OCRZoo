@@ -1,12 +1,14 @@
 # Data Parameters
 data: "data/datasets/oscar_v1.12_5k"  # Directory with labeled image data
 dataset: "custom"                      # Dataset type: IAM, MNIST, custom
-fraction: 0.01                         # Dataset fraction for splits
+fraction: 0.01                        # Dataset fraction for splits
 testdata: "data/datasets/balcesu_test" # Optional separate test data directory
 test_frac: 0.1                        # Test data fraction if testdata used
 
 # Model Parameters
 model: "microsoft/trocr-large-handwritten"  # Model identifier
+# model: "naver-clova-ix/donut-base"
+# model: "facebook/nougat-base"
 checkpoint: null                            # Path to checkpoint file for resuming training
 special_chars:                              # Special characters to add to tokenizer
   - "ă"
@@ -21,8 +23,8 @@ special_chars:                              # Special characters to add to token
   - "Ț"
 
 # Training Parameters
-epochs: 30                    # Number of training epochs
-batchsize: 4                 # Batch size for training
+epochs: 20                    # Number of training epochs
+batchsize: 1                 # Batch size for training
 val_iters: 1                 # Run validation every N epochs
 test_iters: 2               # Run testing every N epochs
 lr: 0.000001                # Learning rate (1e-6)

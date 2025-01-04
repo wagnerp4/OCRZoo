@@ -4,16 +4,11 @@ data/datasets/*
 !data/datasets/.gitkeep
 # !data/datasets/balcescu_test.gitkeep
 
-# data/output/*
-# !data/output/.gitkeep
-data/output/*.pt
-data/output/*.safetensors
-data/output/*.txt
-# Keep .log files explicitly
-!data/output/*.log
-!data/output/*.pdf
-!data/output/*.json
+# data/configs/*
+# !data/configs/config.yaml.gitkeep
 
+data/output/*
+!data/output/.gitkeep
 *.pt
 *.safetensors
 

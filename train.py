@@ -1,6 +1,7 @@
 import os
-import time
 import argparse
+import json
+from datetime import datetime
 import torch
 from torch.utils.data import DataLoader
 from torch.optim.lr_scheduler import ReduceLROnPlateau
@@ -16,10 +17,11 @@ from util import (
     setup_directories, save_checkpoint,
     create_logger, update_tokenizer,
     load_checkpoint, compute_metrics,
+    custom_decode,
 )
 from models import (
     get_processor_and_model, train_step,
-    generate_step,
+    generate_step, calculate_confidence_scores,
 )
 from dataset import (
     create_dataset,
@@ -76,267 +78,227 @@ def parse_args():
     return args
 
 def train(args):
-    "Main training function"
+    """Main training function"""
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model_name, output_dir = setup_directories(args)
+
+    # Setup directories and logging
+    model_name, output_dir, predictions_dir = setup_directories(args)
     logger = create_logger(output_dir)
+
+    # Initialize model and data processing
     processor, model = get_processor_and_model(args, logger)
     model.to(device)
+
+    # Create datasets and dataloaders
     datasets = create_dataset(args, processor, args.fraction, args.test_frac, logger)
-    encoding = datasets['train'][0]
-    labels = encoding['labels']
-    labels[labels == -100] = processor.tokenizer.pad_token_id
-    label_str = processor.decode(labels, skip_special_tokens=True)
     train_dataloader = DataLoader(datasets['train'], batch_size=args.batchsize, shuffle=True)
     eval_dataloader = DataLoader(datasets['eval'], batch_size=args.batchsize)
     test_dataloader = DataLoader(datasets['test'], batch_size=args.batchsize)
-    update_tokenizer(processor, model, args.special_chars, logger)
+
+    # Update tokenizer with special characters
+    char_to_token_map, token_to_char_map = update_tokenizer(
+        processor, model, args.special_chars, logger)
+    
+    # Initialize optimizer and scheduler
     optimizer = AdamW(model.parameters(), lr=args.lr, weight_decay=0.01)
     scheduler = ReduceLROnPlateau(optimizer, mode='min', factor=args.lr_factor, patience=args.lr_patience)
-    
-    train_metrics = {'loss': []}
-    val_metrics = {'loss': [], 'char_acc': [], 'wer': []}
-    test_metrics = {'loss': [], 'char_acc': [], 'wer': []}
-    best_test_loss = float('inf')
-    best_test_char_acc = -1.0
+
+    # Initialize tracking variables
+    metrics = {
+        'train': {'loss': []},
+        'val': {'loss': [], 'char_acc': [], 'wer': []},
+        'test': {'loss': [], 'char_acc': [], 'wer': []}
+    }
+    best_metrics = {'loss': float('inf'), 'char_acc': -1.0}
     global_step = 0
     epoch = 1
-    if args.checkpoint is not None:
-        epoch, best_metrics, train_metrics, val_metrics, test_metrics = load_checkpoint(
-            args.checkpoint, model, optimizer, scheduler, device, logger
-        )
-        best_test_loss = best_metrics['loss']
-        best_test_char_acc = best_metrics['char_acc']
+    
+    # Load checkpoint if specified
+    if args.checkpoint:
+        epoch, best_metrics, metrics['train'], metrics['val'], metrics['test'] = \
+            load_checkpoint(args.checkpoint, model, optimizer, scheduler, device, logger)
 
-    # Main training loop
-    while True:
-        if epoch <= args.epochs:
-            model.train()
-            running_train_loss = 0.0
-            for batch in tqdm(train_dataloader, desc=f"Training Epoch {epoch}", dynamic_ncols=True):
+    # Train loop
+    while epoch <= args.epochs:
+        # Training phase
+        model.train()
+        running_train_loss = 0.0
+        for batch in tqdm(train_dataloader, desc=f"Training Epoch {epoch}", dynamic_ncols=True):
+            loss = train_step(model, batch, device, args.model)
+            loss.backward()
+            optimizer.step()
+            optimizer.zero_grad()
+            running_train_loss += loss.item()
+            metrics['train']['loss'].append((global_step, loss.item()))
+            global_step += 1
 
-                loss = train_step(model, batch, device, args.model)
-                loss.backward()
-                optimizer.step()
-                optimizer.zero_grad()
-                running_train_loss += loss.item()
-                train_metrics['loss'].append((global_step, loss.item()))
-                global_step += 1
+        avg_train_loss = running_train_loss / len(train_dataloader)
+        logger.info(f"Train loss after epoch {epoch}: {avg_train_loss}")
 
-            avg_train_loss = running_train_loss / len(train_dataloader)
-            logger.info(f"Train loss after epoch {epoch}: {avg_train_loss}")
-        else: 
-            logger.info(f"Reached epoch {epoch}. Finishing Training.")
-            break
-
+        # Validation phase  
         if epoch % args.val_iters == 0:
-            model.eval()
-            metrics_totals = {
-                'loss': 0.0, 'cer': 0.0, 'wer': 0.0, 
-                'acc': 0.0, 'char_acc': 0.0, 'lev_dist': 0.0
-            }
-            count = 0
-            sample_preds, sample_refs, sample_confs = [], [], []
-            with torch.no_grad():
+            val_metrics = evaluate(model, eval_dataloader, processor, device, args, 
+                token_to_char_map, logger, epoch, prefix="EVAL")
+            metrics['val']['loss'].append((global_step, val_metrics['loss']))
+            metrics['val']['wer'].append((global_step, val_metrics['wer']))
+            metrics['val']['char_acc'].append((global_step, val_metrics['char_acc']))
 
-                for batch in tqdm(eval_dataloader, dynamic_ncols=True):
-                    val_loss = train_step(model, batch, device, args.model)
-                    generation_outputs = generate_step(model, batch, device, args.model, model.generation_config)
-                    pred_ids = generation_outputs.sequences
-                    scores_list = generation_outputs.scores
-                    labels_adj = batch["labels"].clone()
-                    labels_adj[labels_adj == -100] = processor.tokenizer.pad_token_id
-                    # Decode predictions and labels
-                    label_str = processor.batch_decode(labels_adj, skip_special_tokens=True)
-                    pred_str = processor.batch_decode(pred_ids, skip_special_tokens=True)
-                    if len(pred_str) != len(label_str):
-                        pred_str = pred_str * len(label_str) if len(pred_str) == 1 else pred_str[:len(label_str)]
-                    # Update metrics
-                    metrics_totals['loss'] += val_loss
-                    batch_metrics = compute_metrics(pred_str, label_str)
-                    for name, value in zip(['cer', 'wer', 'acc', 'char_acc', 'lev_dist'], batch_metrics):
-                        metrics_totals[name] += value
-                    count += 1
-                    # Collect samples with confidence scores
-                    if len(sample_preds) < args.num_samples:
-                        batch_size = pred_ids.size(0)
-                        seq_len = pred_ids.size(1)
-                        sample_needed = args.num_samples - len(sample_preds)
-                        sample_size = min(batch_size, sample_needed)
-                        # Compute confidence scores
-                        for i in range(sample_size):
-                            token_ids = pred_ids[i]
-                            token_probs = []
-                            for step_idx in range(seq_len - 1):
-                                logits = scores_list[step_idx][i]
-                                probs = torch.softmax(logits, dim=-1)
-                                chosen_token_id = token_ids[step_idx+1]
-                                token_prob = probs[chosen_token_id].item()
-                                token_probs.append(token_prob)
-                            confidence = sum(token_probs) / len(token_probs) if token_probs else 0.0
-                            sample_confs.append(confidence)
-
-                        sample_preds.extend(pred_str[:sample_size])
-                        sample_refs.extend(label_str[:sample_size])
-
-                        if len(sample_preds) >= args.num_samples:
-                            pass
-
-            metrics_avg = {
-                k: v / count if count > 0 else 0 
-                for k, v in metrics_totals.items()
-            }
-            val_metrics['loss'].append((global_step, metrics_avg['loss']))
-            val_metrics['wer'].append((global_step, metrics_avg['wer']))
-            val_metrics['char_acc'].append((global_step, metrics_avg['char_acc']))
-            logger.info(
-                f"[EVAL] Epoch {epoch} | "
-                f"Val Loss: {metrics_avg['loss']:.4f} | "
-                f"CER: {metrics_avg['cer']:.4f} | "
-                f"WER: {metrics_avg['wer']:.4f} | "
-                f"Acc: {metrics_avg['acc']:.4f} | "
-                f"CharAcc: {metrics_avg['char_acc']:.4f} | "
-                f"LevDist: {metrics_avg['lev_dist']:.4f} | "
-                f"LR: {optimizer.param_groups[0]['lr']:.1e}"
-            )
-            if sample_preds and sample_refs:
-                logger.info("[EVAL] Sample Predictions:")
-                logger.info("-" * 80)
-                logger.info(f"{'Prediction':<35} | {'Reference':<35} | {'Confidence':<8}")
-                logger.info("-" * 80)
-                for p, r, c in zip(sample_preds, sample_refs, sample_confs):
-                    logger.info(f"{p[:35]:<35} | {r[:35]:<35} | {c:.4f}")
-                logger.info("-" * 80)
+            scheduler.step(val_metrics['char_acc'])
         
+        # Test phase
         if epoch % args.test_iters == 0:
-            model.eval()
-            metrics_totals = {
-                'loss': 0.0, 'cer': 0.0, 'wer': 0.0, 
-                'acc': 0.0, 'char_acc': 0.0, 'lev_dist': 0.0
-            }
-            count = 0
-            sample_preds_test, sample_refs_test, sample_confs_test = [], [], []
-            with torch.no_grad():
+            test_metrics = evaluate(model, test_dataloader, processor, device, args, 
+                token_to_char_map, logger, epoch, predictions_dir, prefix="TEST")
+            metrics['test']['loss'].append((global_step, test_metrics['loss']))
+            metrics['test']['wer'].append((global_step, test_metrics['wer']))
+            metrics['test']['char_acc'].append((global_step, test_metrics['char_acc']))
 
-                for batch in tqdm(test_dataloader, desc=f"Test Epoch {epoch}", dynamic_ncols=True):
-                    test_loss = train_step(model, batch, device, args.model)
-                    generation_outputs = generate_step(model, batch, device, args.model, model.generation_config)
-                    pred_ids = generation_outputs.sequences
-                    scores_list = generation_outputs.scores
-                    labels_adj = batch["labels"].clone()
-                    labels_adj[labels_adj == -100] = processor.tokenizer.pad_token_id
-                    label_str = processor.batch_decode(labels_adj, skip_special_tokens=True)
-                    pred_str = processor.batch_decode(pred_ids, skip_special_tokens=True)
-                    if len(pred_str) != len(label_str):
-                        pred_str = pred_str * len(label_str) if len(pred_str) == 1 else pred_str[:len(label_str)]
-                    metrics_totals['loss'] += test_loss
-                    batch_metrics = compute_metrics(pred_str, label_str)
-                    for name, value in zip(['cer', 'wer', 'acc', 'char_acc', 'lev_dist'], batch_metrics):
-                        metrics_totals[name] += value
-                    count += 1
-
-                    # Collect samples with confidence scores
-                    if len(sample_preds_test) < args.num_samples:
-                        batch_size = pred_ids.size(0)
-                        seq_len = pred_ids.size(1)
-                        sample_needed = args.num_samples - len(sample_preds_test)
-                        sample_size = min(batch_size, sample_needed)
-
-                        # Compute confidence scores
-                        for i in range(sample_size):
-                            token_ids = pred_ids[i]
-                            token_probs = []
-                            for step_idx in range(seq_len - 1):
-                                logits = scores_list[step_idx][i]
-                                probs = torch.softmax(logits, dim=-1)
-                                chosen_token_id = token_ids[step_idx+1]
-                                token_prob = probs[chosen_token_id].item()
-                                token_probs.append(token_prob)
-                            confidence = sum(token_probs) / len(token_probs) if token_probs else 0.0
-                            sample_confs_test.append(confidence)
-
-                        sample_preds_test.extend(pred_str[:sample_size])
-                        sample_refs_test.extend(label_str[:sample_size])
-
-                        if len(sample_preds_test) >= args.num_samples:
-                            pass
-
-            metrics_avg = {
-                k: v / count if count > 0 else 0 
-                for k, v in metrics_totals.items()
-            }
-            best_metrics = {
-                'loss': best_test_loss,
-                'char_acc': best_test_char_acc
-            }
-            updated_best_metrics = save_checkpoint(
-                model=model,
-                optimizer=optimizer,
-                scheduler=scheduler,
-                epoch=epoch,
-                metrics=metrics_avg,
-                best_metrics=best_metrics,
-                train_metrics=train_metrics,
-                val_metrics=val_metrics,
-                test_metrics=test_metrics,
-                output_dir=output_dir,
-                model_name=model_name,
-                logger=logger
-            )
-            best_test_loss = updated_best_metrics['loss']
-            best_test_char_acc = updated_best_metrics['char_acc']
-            
-            test_metrics['loss'].append((global_step, metrics_avg['loss']))
-            test_metrics['wer'].append((global_step, metrics_avg['wer']))
-            test_metrics['char_acc'].append((global_step, metrics_avg['char_acc']))
-
-            scheduler.step(metrics_avg['loss']) # step on test loss
-
-            logger.info(
-                f"[TEST] Epoch {epoch} | "
-                f"Test Loss: {metrics_avg['loss']:.4f} | "
-                f"CER: {metrics_avg['cer']:.4f} | "
-                f"WER: {metrics_avg['wer']:.4f} | "
-                f"Acc: {metrics_avg['acc']:.4f} | "
-                f"CharAcc: {metrics_avg['char_acc']:.4f} | "
-                f"LevDist: {metrics_avg['lev_dist']:.4f} | "
-                f"LR: {optimizer.param_groups[0]['lr']:.1e}"
-            )
-
-            if sample_preds_test and sample_refs_test:
-                logger.info("[TEST] Sample Predictions:")
-                logger.info("-" * 80)
-                logger.info(f"{'Prediction':<35} | {'Reference':<35} | {'Confidence':<8}")
-                logger.info("-" * 80)
-                for p, r, c in zip(sample_preds_test, sample_refs_test, sample_confs_test):
-                    logger.info(f"{p[:35]:<35} | {r[:35]:<35} | {c:.4f}")
-                logger.info("-" * 80)
-            
+            # Plot metrics
+            plot_metric(metrics['train']['loss'], metrics['val']['loss'], metrics['test']['loss'],
+                metric_name="loss", output_dir=output_dir, logger=logger, use_log_scale=True)
             plot_metric(
-                train_metrics['loss'], 
-                val_metrics['loss'], 
-                test_metrics['loss'],
-                metric_name="loss", 
-                output_dir=output_dir, 
-                logger=logger,
-                use_log_scale=True
-            )
-            plot_metric(
-                [], [], test_metrics['wer'], metric_name="wer", output_dir=output_dir, 
+                [], [], metrics['test']['wer'], metric_name="wer", output_dir=output_dir, 
                 logger=logger, show_epoch=True, iters_per_epoch=len(train_dataloader))
             plot_metric(
-                [], [], test_metrics['char_acc'], metric_name="char_acc", output_dir=output_dir, 
+                [], [], metrics['test']['char_acc'], metric_name="char_acc", output_dir=output_dir, 
                 logger=logger, show_epoch=True, iters_per_epoch=len(train_dataloader))
-        
+
+            # Save checkpoint
+            best_metrics = save_checkpoint(
+                model=model, optimizer=optimizer, scheduler=scheduler,
+                epoch=epoch, metrics=test_metrics, best_metrics=best_metrics,
+                train_metrics=metrics['train'], val_metrics=metrics['val'],
+                test_metrics=metrics['test'], output_dir=output_dir,
+                model_name=model_name, logger=logger
+            )
+
         epoch += 1
 
     model.save_pretrained(output_dir)
     processor.save_pretrained(output_dir)
     logger.info(f"Model saved to {output_dir}")
 
+def evaluate(model, dataloader, processor, device, args, token_to_char_map, logger, epoch, predictions_dir=None, prefix="EVAL"):
+    """Run evaluation loop"""
+    model.eval()
+    metrics_totals = {
+        'loss': 0.0, 'cer': 0.0, 'wer': 0.0, 
+        'acc': 0.0, 'char_acc': 0.0, 'lev_dist': 0.0
+    }
+    count = 0
+    sample_preds, sample_refs, sample_confs = [], [], []
+
+    if prefix == "TEST":
+        all_predictions = []
+    
+    with torch.no_grad():
+        for batch in tqdm(dataloader, desc=f"{prefix}", dynamic_ncols=True):
+            # Forward pass
+            val_loss = train_step(model, batch, device, args.model)
+            generation_outputs = generate_step(model, batch, device, args.model, model.generation_config)
+            pred_ids = generation_outputs.sequences
+            
+            # Prepare labels
+            labels_adj = batch["labels"].clone()
+            labels_adj[labels_adj == -100] = processor.tokenizer.pad_token_id
+            
+            # Decode predictions and labels
+            label_str = processor.batch_decode(labels_adj, skip_special_tokens=True)
+            pred_str = processor.batch_decode(pred_ids, skip_special_tokens=True)
+
+            # Custom decode predictions and labels
+            # pred_str = []
+            # for ids in pred_ids:
+            #     decoded = custom_decode(
+            #         ids.tolist(), processor.tokenizer,
+            #         token_to_char_map, logger)
+            #     pred_str.append(decoded)
+            
+            # label_str = []
+            # for ids in labels_adj:
+            #     decoded = custom_decode(
+            #         ids.tolist(), processor.tokenizer,
+            #         token_to_char_map, logger)
+            #     label_str.append(decoded)
+
+            if len(pred_str) != len(label_str):
+                pred_str = pred_str * len(label_str) if len(pred_str) == 1 else pred_str[:len(label_str)]
+            
+            # Save predictions for test runs
+            if prefix == "TEST":
+                scores_list = generation_outputs.scores
+                confidences = calculate_confidence_scores(
+                    pred_ids=pred_ids, scores_list=scores_list, 
+                    sample_size=len(pred_str)
+                )
+                for pred, ref, conf, ids in zip(pred_str, label_str, confidences, pred_ids):
+                    all_predictions.append({
+                        'prediction': pred,
+                        'reference': ref,
+                        'confidence': float(conf),
+                        'token_ids': ids.tolist()
+                    })
+
+            # Compute metrics
+            metrics_totals['loss'] += val_loss
+            batch_metrics = compute_metrics(pred_str, label_str, logger)
+            for name, value in zip(['cer', 'wer', 'acc', 'char_acc', 'lev_dist'], batch_metrics):
+                metrics_totals[name] += value
+            count += 1
+
+            # Collect samples
+            scores_list = generation_outputs.scores
+            if len(sample_preds) < args.num_samples:
+                batch_size = pred_ids.size(0)
+                sample_needed = args.num_samples - len(sample_preds)
+                sample_size = min(batch_size, sample_needed)
+                sample_confs.extend(calculate_confidence_scores(
+                    pred_ids=pred_ids, scores_list=scores_list, sample_size=sample_size))
+                sample_preds.extend(pred_str[:sample_size])
+                sample_refs.extend(label_str[:sample_size])
+
+    # Calculate averages
+    metrics_avg = {
+        k: float(v / count) if count > 0 else 0.0
+        for k, v in metrics_totals.items()
+    }
+
+    # Log results
+    logger.info(
+        f"[{prefix}] | "
+        f"Loss: {metrics_avg['loss']:.4f} | "
+        f"CER: {metrics_avg['cer']:.4f} | "
+        f"WER: {metrics_avg['wer']:.4f} | "
+        f"Acc: {metrics_avg['acc']:.4f} | "
+        f"CharAcc: {metrics_avg['char_acc']:.4f} | "
+        f"LevDist: {metrics_avg['lev_dist']:.4f}"
+    )
+
+    # Save test predictions to file
+    if prefix == "TEST":
+        predictions_file = os.path.join(predictions_dir, f'test_preds_e{epoch}.json')
+        with open(predictions_file, 'w', encoding='utf-8') as f:
+            json.dump({
+                'predictions': all_predictions,
+                'metrics': metrics_avg,
+                'model': args.model,
+                'epoch': epoch,
+            }, f, ensure_ascii=False, indent=2)
+        logger.info(f"Saved {len(all_predictions)} test predictions to {predictions_file}")
+
+    # Log samples
+    if sample_preds and sample_refs:
+        logger.info(f"[{prefix}] Sample Predictions:")
+        logger.info("-" * 80)
+        logger.info(f"{'Prediction':<35} | {'Reference':<35} | {'Confidence':<8}")
+        logger.info("-" * 80)
+        for p, r, c in zip(sample_preds, sample_refs, sample_confs):
+            logger.info(f"{p[:35]:<35} | {r[:35]:<35} | {c:.4f}")
+        logger.info("-" * 80)
+
+    return metrics_avg
+
 if __name__ == "__main__":
     args = parse_args()
     train(args)
-
-

@@ -1,0 +1,116 @@
+2025-01-04 01:01:38,686 - INFO - Initialized Logging
+2025-01-04 01:01:48,361 - INFO - Generation config: GenerationConfig {
+  "bos_token_id": 0,
+  "decoder_start_token_id": 0,
+  "early_stopping": true,
+  "eos_token_id": 2,
+  "length_penalty": 1.5,
+  "max_length": 105,
+  "no_repeat_ngram_size": 3,
+  "num_beams": 4,
+  "pad_token_id": 1
+}
+
+2025-01-04 01:01:48,776 - INFO - Replacing test set with data from data/datasets/balcesu_test
+2025-01-04 01:01:48,776 - INFO - Number of training examples: 36
+2025-01-04 01:01:48,776 - INFO - Number of validation examples: 12
+2025-01-04 01:01:48,776 - INFO - Number of test examples: 36
+2025-01-04 01:01:49,089 - ERROR - Decoder Mapping Error: 'ă' -> Token ID 50111 -> Decoded as ''
+2025-01-04 01:01:49,093 - ERROR - Decoder Mapping Error: 'â' -> Token ID 24987 -> Decoded as '�'
+2025-01-04 01:01:49,093 - ERROR - Decoder Mapping Error: 'î' -> Token ID 49190 -> Decoded as '�'
+2025-01-04 01:01:49,093 - INFO - Decoder Mapping Success: 'ș' -> Token ID 50265 -> Decoded as 'ș'
+2025-01-04 01:01:49,093 - INFO - Decoder Mapping Success: 'ț' -> Token ID 50266 -> Decoded as 'ț'
+2025-01-04 01:01:49,093 - ERROR - Decoder Mapping Error: 'Ă' -> Token ID 50110 -> Decoded as ''
+2025-01-04 01:01:49,093 - ERROR - Decoder Mapping Error: 'Â' -> Token ID 4056 -> Decoded as '�'
+2025-01-04 01:01:49,093 - ERROR - Decoder Mapping Error: 'Î' -> Token ID 41335 -> Decoded as '�'
+2025-01-04 01:01:49,093 - INFO - Decoder Mapping Success: 'Ș' -> Token ID 50267 -> Decoded as 'Ș'
+2025-01-04 01:01:49,093 - INFO - Decoder Mapping Success: 'Ț' -> Token ID 50268 -> Decoded as 'Ț'
+2025-01-04 01:01:53,340 - INFO - Train loss after epoch 1: 11.365055878957113
+2025-01-04 01:01:54,786 - INFO - [EVAL] Epoch 1 | Val Loss: 11.2969 | CER: 0.5296 | WER: 1.2542 | Acc: 0.0833 | CharAcc: 0.4637 | LevDist: 10.4167 | LR: 1.0e-06
+2025-01-04 01:01:54,786 - INFO - [EVAL] Sample Predictions:
+2025-01-04 01:01:54,786 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:01:54,786 - INFO - Prediction                          | Reference                           | Confidence
+2025-01-04 01:01:54,786 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:01:54,786 - INFO - OPENZA RODETOUNED , ON DRAWITAIN RE | opinia auditului, cu excepția aspec | 0.2973
+2025-01-04 01:01:54,786 - INFO - si de                               | şi de                               | 0.0000
+2025-01-04 01:01:54,786 - INFO - mai                                 | mai                                 | 0.0000
+2025-01-04 01:01:54,786 - INFO - Ipsa reflectaril valoril avansuriti | lipsa reflectrii valorii avansuril | 0.0407
+2025-01-04 01:01:54,786 - INFO - limba .                             | limb.                              | 0.9955
+2025-01-04 01:01:54,786 - INFO - d in                                | din                                 | 0.0000
+2025-01-04 01:01:54,786 - INFO - coran .                             | Coran                               | 0.4980
+2025-01-04 01:01:54,786 - INFO - toati                               | toat                               | 0.0000
+2025-01-04 01:01:54,786 - INFO - Spatiu Para .                       | Spațiu fr                         | 0.2786
+2025-01-04 01:01:54,786 - INFO - STITI CUTOTII CazURILE CELEBRE DIN  | Ştiţi cu toţii cazurile celebre din | 0.0435
+2025-01-04 01:01:54,786 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:01:58,556 - INFO - Train loss after epoch 2: 9.34000693427192
+2025-01-04 01:02:00,031 - INFO - [EVAL] Epoch 2 | Val Loss: 10.3307 | CER: 0.5730 | WER: 1.1471 | Acc: 0.0833 | CharAcc: 0.3998 | LevDist: 11.4167 | LR: 1.0e-06
+2025-01-04 01:02:00,031 - INFO - [EVAL] Sample Predictions:
+2025-01-04 01:02:00,031 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:00,031 - INFO - Prediction                          | Reference                           | Confidence
+2025-01-04 01:02:00,031 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:00,031 - INFO - OPENZA RODETOUNED , ON DRAWITAIN RE | opinia auditului, cu excepția aspec | 0.2519
+2025-01-04 01:02:00,031 - INFO - si de                               | şi de                               | 0.0000
+2025-01-04 01:02:00,031 - INFO - mai                                 | mai                                 | 0.0000
+2025-01-04 01:02:00,031 - INFO - Ipsa reflectaril valoril avansuriti | lipsa reflectrii valorii avansuril | 0.0001
+2025-01-04 01:02:00,031 - INFO - limba .                             | limb.                              | 0.9929
+2025-01-04 01:02:00,031 - INFO - d in                                | din                                 | 0.0000
+2025-01-04 01:02:00,031 - INFO - CORAN                               | Coran                               | 0.0004
+2025-01-04 01:02:00,031 - INFO - toati                               | toat                               | 0.0000
+2025-01-04 01:02:00,031 - INFO - Spatiu Fara                         | Spațiu fr                         | 0.1987
+2025-01-04 01:02:00,031 - INFO - STITI CUTOTII CazURILE CELEBRE DIN  | Ştiţi cu toţii cazurile celebre din | 0.0336
+2025-01-04 01:02:00,031 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:17,706 - INFO - New best checkpoint saved to data/output\oscar_v1.12_5k\trocr-large-handwritten\e30_lr1e-06_b4_fr0.01_tfr0.1_balcesu_test\trocr-large-handwritten-best-loss.pt with Test Loss: 10.0742
+2025-01-04 01:02:29,596 - INFO - New best checkpoint saved to data/output\oscar_v1.12_5k\trocr-large-handwritten\e30_lr1e-06_b4_fr0.01_tfr0.1_balcesu_test\trocr-large-handwritten-best-char_acc.pt with Test CharAcc: 0.7951
+2025-01-04 01:02:29,596 - INFO - [TEST] Epoch 2 | Test Loss: 10.0742 | CER: 0.3097 | WER: 0.9722 | Acc: 0.2778 | CharAcc: 0.7951 | LevDist: 1.3611 | LR: 1.0e-06
+2025-01-04 01:02:29,596 - INFO - [TEST] Sample Predictions:
+2025-01-04 01:02:29,596 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:29,596 - INFO - Prediction                          | Reference                           | Confidence
+2025-01-04 01:02:29,596 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:29,596 - INFO - Michain                             | Michaiu                             | 0.6272
+2025-01-04 01:02:29,596 - INFO - elm                                 | el                                  | 0.0000
+2025-01-04 01:02:29,596 - INFO - in                                  | �n                                  | 0.0000
+2025-01-04 01:02:29,596 - INFO - inginer .                           | inginer                             | 0.2141
+2025-01-04 01:02:29,596 - INFO - sine ,                              | sine,                               | 0.6489
+2025-01-04 01:02:29,596 - INFO - toate                               | toate                               | 0.0000
+2025-01-04 01:02:29,596 - INFO - indeplinesc                         | �ndeplinesc                         | 0.1586
+2025-01-04 01:02:29,596 - INFO - in                                  | �n                                  | 0.0000
+2025-01-04 01:02:29,596 - INFO - in                                  | �n                                  | 0.3190
+2025-01-04 01:02:29,596 - INFO - s 'a .                              | s’a                                 | 0.0946
+2025-01-04 01:02:29,605 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:29,918 - INFO - Saved loss plot (Train, Val, Test) to data/output\oscar_v1.12_5k\trocr-large-handwritten\e30_lr1e-06_b4_fr0.01_tfr0.1_balcesu_test\loss_train_val_test_iteration.pdf
+2025-01-04 01:02:30,006 - INFO - Saved wer plot (Train, Val, Test) to data/output\oscar_v1.12_5k\trocr-large-handwritten\e30_lr1e-06_b4_fr0.01_tfr0.1_balcesu_test\wer_train_val_test_epoch.pdf
+2025-01-04 01:02:30,106 - INFO - Saved char_acc plot (Train, Val, Test) to data/output\oscar_v1.12_5k\trocr-large-handwritten\e30_lr1e-06_b4_fr0.01_tfr0.1_balcesu_test\char_acc_train_val_test_epoch.pdf
+2025-01-04 01:02:34,136 - INFO - Train loss after epoch 3: 8.085984865824381
+2025-01-04 01:02:35,710 - INFO - [EVAL] Epoch 3 | Val Loss: 9.4056 | CER: 0.5478 | WER: 1.1275 | Acc: 0.0833 | CharAcc: 0.4020 | LevDist: 11.0833 | LR: 1.0e-06
+2025-01-04 01:02:35,710 - INFO - [EVAL] Sample Predictions:
+2025-01-04 01:02:35,710 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:35,710 - INFO - Prediction                          | Reference                           | Confidence
+2025-01-04 01:02:35,710 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:35,710 - INFO - OPENZA RODETOUNED , ON DRAWITAIN RE | opinia auditului, cu excepția aspec | 0.3178
+2025-01-04 01:02:35,710 - INFO - si de                               | şi de                               | 0.0000
+2025-01-04 01:02:35,710 - INFO - mai                                 | mai                                 | 0.0000
+2025-01-04 01:02:35,710 - INFO - upsa reflectgirl valoril avansurVIS | lipsa reflectrii valorii avansuril | 0.0000
+2025-01-04 01:02:35,710 - INFO - limba .                             | limb.                              | 0.9877
+2025-01-04 01:02:35,710 - INFO - d in                                | din                                 | 0.0000
+2025-01-04 01:02:35,710 - INFO - CORAN                               | Coran                               | 0.0007
+2025-01-04 01:02:35,710 - INFO - toati                               | toat                               | 0.0000
+2025-01-04 01:02:35,710 - INFO - Spatiu Fara                         | Spațiu fr                         | 0.1933
+2025-01-04 01:02:35,710 - INFO - STITI CUTOTII CazURILE CELEBRE DIN  | Ştiţi cu toţii cazurile celebre din | 0.0214
+2025-01-04 01:02:35,710 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:39,466 - INFO - Train loss after epoch 4: 7.063470575544569
+2025-01-04 01:02:41,076 - INFO - [EVAL] Epoch 4 | Val Loss: 8.5652 | CER: 0.7210 | WER: 1.2108 | Acc: 0.0833 | CharAcc: 0.4229 | LevDist: 13.0833 | LR: 1.0e-06
+2025-01-04 01:02:41,076 - INFO - [EVAL] Sample Predictions:
+2025-01-04 01:02:41,076 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:41,076 - INFO - Prediction                          | Reference                           | Confidence
+2025-01-04 01:02:41,076 - INFO - --------------------------------------------------------------------------------
+2025-01-04 01:02:41,076 - INFO - OPENZA RODETOUNED , ON DRAWITAIN RE | opinia auditului, cu excepția aspec | 0.2087
+2025-01-04 01:02:41,076 - INFO - si de                               | şi de                               | 0.0000
+2025-01-04 01:02:41,076 - INFO - mai                                 | mai                                 | 0.0000
+2025-01-04 01:02:41,076 - INFO - upsa reflectgirl valoril avansurVIS | lipsa reflectrii valorii avansuril | 0.0000
+2025-01-04 01:02:41,076 - INFO - limba .                             | limb.                              | 0.7741
+2025-01-04 01:02:41,076 - INFO - d in                                | din                                 | 0.0000
+2025-01-04 01:02:41,076 - INFO - CORAN CORAN                         | Coran                               | 0.1996
+2025-01-04 01:02:41,076 - INFO - toati                               | toat                               | 0.0008
+2025-01-04 01:02:41,076 - INFO - Spatiu fara                         | Spațiu fr                         | 0.1872
+2025-01-04 01:02:41,076 - INFO - STITI CUTOTII CazURILE CELEBRE DIN  | Ştiţi cu toţii cazurile celebre din | 0.0126
+2025-01-04 01:02:41,076 - INFO - --------------------------------------------------------------------------------

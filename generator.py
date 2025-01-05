@@ -1,146 +1,133 @@
-import matplotlib.pyplot as plt
-from trdg.generators import GeneratorFromStrings
-from PIL import Image, ImageEnhance, ImageFont
-import argparse
 import os
-import csv
-from tqdm import tqdm
-import time
+import pandas as pd
+from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 import random
-from fontTools.ttLib import TTFont
-import numpy as np
+import time
+import csv
 import string
+import argparse
+from tqdm import tqdm
+import numpy as np
 import albumentations as A
-from albumentations.pytorch import ToTensorV2
+from fontTools.ttLib import TTFont
+import glob
 import logging
+import shutil
 logging.getLogger("fontTools.ttLib.tables._p_o_s_t").setLevel(logging.ERROR)
 
-
 def generate(input_path, output_dir, bytes_to_read, chunk_count=50,
-                         min_chunk_length=1, max_chunk_length=100, create_csv=False,
-                         wordbased=False):
+            min_chunk_length=1, max_chunk_length=100, create_csv=False,
+            wordbased=False):
     """
-    Generates and labels images for OCR detection from a text file.
-    
-    Args:
-        input_path (str): Path to the input text file.
-        output_dir (str): Directory to save the output images and labels.
-        bytes_to_read (int): Number of bytes to read from the input file.
-        chunk_count (int, optional): Number of text chunks per image. Default is 50.
-        min_chunk_length (int, optional): Minimum length of each text chunk. Default is 1.
-        max_chunk_length (int, optional): Maximum length of each text chunk. Default is 100.
-    
-    This function reads a specified number of bytes from a text file, splits the text into smaller chunks,
-    generates images for each chunk, and combines multiple chunks into a single image. The resulting images
-    and their labels are saved to the specified output directory.
-    
-            # AttributeError 'FreeTypeFont':
-            # modify trdg.utils.py:
-                from PIL import ImageFont
-
-                def get_text_height(font: ImageFont.FreeTypeFont, text: str) -> int:
-                    return font.getbbox(text)[3]
-
-            # for custom backgrounds:
-            # in env/trdg/generators/ add images
+    Generates text images using PIL with similar logic to trdg_generator
     """
     start_time = time.time()
     with open(input_path, 'r', encoding='utf-8') as file:
         text = file.read(bytes_to_read)
 
-    text_chunks = split_text(text, wordbased=wordbased, 
-                             min_length=min_chunk_length, max_length=max_chunk_length)
-    os.makedirs(output_dir, exist_ok=True)
+    text_chunks = split_text(text, wordbased=wordbased,
+                           min_length=min_chunk_length, max_length=max_chunk_length)
+    
+    # Creates and deletes existing output directory
+    if os.path.exists(output_dir):
+        shutil.rmtree(output_dir)
+    os.makedirs(output_dir)
 
+    image_dir_path = os.path.join(output_dir, 'images')
+    os.makedirs(image_dir_path, exist_ok=True)
+
+    # Setup label files
+    labels_txt_path = os.path.join(output_dir, 'labels.txt')
     if create_csv:
-        csv_file_path = os.path.join(output_dir, 'labels.csv')
-        csv_file = open(csv_file_path, mode='w', newline='', encoding='utf-8')
+        csv_file = open(os.path.join(output_dir, 'labels.csv'), 'w', newline='', encoding='utf-8')
         writer = csv.writer(csv_file)
         writer.writerow(['img_path', 'text'])
     else:
         csv_file = None
         writer = None
 
-    k = 0 # file_index
-    images = [] # collect chunk-level images -> combine to total image later.
-    page_string = '' # string containing all chunk strings in one page.
-    labels_txt_path = os.path.join(output_dir, 'labels.txt') # create .txt as default
-    image_dir_path = os.path.join(output_dir, 'images')
+    background_dir = 'data/generation/assets/backgrounds'
 
-    try:
-        os.mkdir(image_dir_path)
-    except FileExistsError:
-        print(f"Directory '{image_dir_path}' already exists")
-    except Exception as e:
-        print(f"An error occurred: {e}")
-
-    # select all fonts, and chose random for each image
-    font_dir = 'assets/fonts/combined'
+    # Get supported fonts
+    font_dir = 'data/generation/assets/fonts/combined'
     all_chars = string.printable[:-6] + "ăâîșțĂÂÎȘȚ" + " "
-    supported_fonts  = get_random_font(font_dir, all_chars)
+    supported_fonts = get_random_font(font_dir, all_chars)
     if not supported_fonts:
         print("No fonts support the required Romanian characters.")
         return
 
+    k = 0  # file index
+    images = []  # collect chunk-level images
+    page_string = ''  # string containing all chunk strings in one page
+
     with open(labels_txt_path, "a", encoding='utf-8') as f:
         for i, chunk in enumerate(tqdm(text_chunks, desc="Generating chunks..")):
+
+            # Modify image width calculation to be more proportional to text length
+            base_width = 512  # minimum width
+            chars_per_pixel = 10  # approximate number of characters that fit in base_width
+            estimated_width = max(base_width, int(len(chunk) * (base_width / chars_per_pixel)))
+            image_width = min(1024, estimated_width)  # cap at 1024px
+            image_height = 64
+            
+            # Create image
+            img = Image.new('RGB', (image_width, image_height), color='white')
+            if background_dir:
+                img = Image.new('RGBA', (image_width, image_height), color=(255, 255, 255, 0))
+                
+            draw = ImageDraw.Draw(img)
+
+            # Calculate font size
             font_path = random.choice(supported_fonts)
-            background_type = random.choices([0, 1, 2, 3], weights=[0.1, 0.1, 0.1, 0.7], k=1)[0]
-            grey_shade = int(np.random.beta(2, 3) * 200)
-            text_color = f"#{grey_shade:02x}{grey_shade:02x}{grey_shade:02x}"
-            margin_size = random.randint(10, 20) # center a bit
-            margins = (margin_size, margin_size, margin_size, margin_size)
+            font_size = calculate_font_size(draw, chunk, font_path, image_width, image_height)
+            font = ImageFont.truetype(font_path, font_size)
 
-            generator = GeneratorFromStrings( # play around with data augmentation.
-                [chunk],
-                # count=-1,
-                fonts=[font_path],
-                language="latin",
-                size=random.randint(48, 128), # 128
-                skewing_angle=random.randint(0, 2),  # In degrees counter clockwise.
-                random_skew=True,
-                blur=random.randint(0, 3),  # [0, 1, 2, 3] # Standard deviation of the Gaussian kernel. Either a sequence of two numbers for x and y, or a single number for both.
-                random_blur=True,
-                background_type=background_type,  # [0, 1, 2]
-                distorsion_type=random.randint(0, 3), # [0, 1, 2, else]
-                distorsion_orientation=random.randint(0, 2), # [0, 1, 2]
-                # is_handwritten=False,
-                # width=-1,
-                # alignment=1,
-                text_color=text_color,
-                orientation=0, # 0 = horizontal text, 1 = vertical text
-                space_width=random.uniform(0.5, 1.5),
-                character_spacing=random.randint(0, 5),
-                margins=margins,
-                fit=True, #random.choice([True, False])
-                output_mask=False,
-                word_split=False,
-                #image_dir=os.path.join("..", os.path.split(os.path.realpath(__file__))[0], "images"),,
-                stroke_width=random.randint(0, 2), #0
-                stroke_fill="#282828",
-                image_mode="RGB",
-                output_bboxes=0,
-                rtl=False,
-                #width=random.randint(512, 1024),  # Increased image width
-            )
-        
-            for img, lbl in generator: 
-                if img is not None:  # Ensure img is not None before processing
-                    pil_img = ImageEnhance.Sharpness(img).enhance(random.uniform(1.2, 1.8))  # Adjusted sharpness enhancement
-                    pil_img = ImageEnhance.Contrast(pil_img).enhance(random.uniform(1.2, 1.8))  # Adjusted contrast enhancement
+            # Center text
+            text_bbox = draw.textbbox((0,0), chunk, font=font)
+            text_width = text_bbox[2] - text_bbox[0]
+            text_height = text_bbox[3] - text_bbox[1]
 
-                    # Apply Further augmentations
-                    img_array = np.array(pil_img)
-                    augmented = define_augmentations()(image=img_array)
-                    augmented_img = augmented['image']
-                    augmented_pil_img = Image.fromarray(augmented_img.astype(np.uint8))
+            x = (image_width - text_width) // 2
+            y = (image_height - text_height) // 2
 
-                    images.append(augmented_pil_img)
-                    page_string += lbl + ' '
-                break
+            if background_dir:
+                # Draw text with slight transparency for better blending
+                draw.text((x, y), chunk, font=font, fill=(0, 0, 0, 230))
 
+                # Get and prepare background
+                bg_img = get_random_background(background_dir)
+                if bg_img:
+                    # Resize background to fit our image
+                    bg_img = bg_img.resize((image_width, image_height), Image.Resampling.LANCZOS)
+                    
+                    # Create a new image with the background
+                    combined = Image.new('RGB', (image_width, image_height), (255, 255, 255))
+                    combined.paste(bg_img, (0, 0))
+                    
+                    # Paste the text image onto the background
+                    combined.paste(img, (0, 0), img)
+                    
+                    # Convert back to RGB for further processing
+                    img = combined
+            else:
+                # Draw text
+                draw.text((x, y), chunk, font=font, fill='black')
+
+            # Apply enhancements and augmentations
+            img = ImageEnhance.Sharpness(img).enhance(random.uniform(1.2, 1.8))
+            img = ImageEnhance.Contrast(img).enhance(random.uniform(1.2, 1.8))
+
+            # Apply albumentations
+            img_array = np.array(img)
+            augmented = define_augmentations()(image=img_array)
+            augmented_img = Image.fromarray(augmented['image'].astype(np.uint8))
+
+            images.append(augmented_img)
+            page_string += chunk + ' '
+
+            # Combine images when chunk count is reached
             if ((i + 1) % chunk_count == 0 or i == len(text_chunks) - 1):
-                if images:  # Ensure images list is not empty
+                if images:
                     max_width = max(img.width for img in images)
                     line_height = max(img.height for img in images)
                     total_height = len(images) * line_height
@@ -154,81 +141,67 @@ def generate(input_path, output_dir, bytes_to_read, chunk_count=50,
                     img_filename = os.path.join(image_dir_path, f'image{k}.png')
                     combined_image.save(img_filename)
 
-                    f.write(f'image{k}.png\t{page_string}\n')  # .txt
+                    f.write(f'{img_filename}\t{page_string}\n')
                     if create_csv:
-                        writer.writerow([f'image{k}.png', page_string.strip()]) # .csv
+                        writer.writerow([img_filename, page_string.strip()])
 
                     k += 1
                     images = []
                     page_string = ''
 
+    if csv_file:
+        csv_file.close()
+
     print(
         'Generation time:', int(time.time() - start_time), 'seconds',
-        '\nImage count:', k, 
-        # data size
+        '\nImage count:', k
     )
 
 def split_text(text, wordbased=False, min_length=1, max_length=100):
     """
-    Represent continuos text/sentences as chunks of words/characters with similar distribution as the
-    bounding box prediction word/character length.
-    Splits text into smaller chunks of random length between specified minimum and maximum lengths.
-    
-    Args:
-        text (str): The input text to be split.
-        wordbased (bool): Splitting based on words.
-        min_length (int): The minimum length of each chunk.
-        max_length (int): The maximum length of each chunk.
-        
-    Returns:
-        list: A list of text chunks.
+    Splits text into sentences.
     """
     words = text.split()
+    if wordbased:
+        return words
+
     chunks = []
+    i = 0
     current_chunk = []
     current_length = 0
 
-    if not wordbased:
-        i = 0
-        while i < len(words):
-            if random.random() < 0.4:
-                chunk_length = random.choice([1])
-                chunk = ' '.join(words[i:i+chunk_length])
-                if len(chunk) <= max_length:
-                    chunks.append(chunk)
-                i += chunk_length
-            elif random.random() < 0.3:
-                chunk_length = random.choice([2])
-                chunk = ' '.join(words[i:i+chunk_length])
-                if len(chunk) <= max_length:
-                    chunks.append(chunk)
-                i += chunk_length
-            elif random.random() < 0.3:
-                chunk_length = random.choice([3, 4])
-                chunk = ' '.join(words[i:i+chunk_length])
-                if len(chunk) <= max_length:
-                    chunks.append(chunk)
-                i += chunk_length
-            else:
-                #target_length = int(np.random.beta(2, 3) * (max_length - min_length) + min_length)
-                target_length = random.randint(min_length, max_length)
-                while i < len(words) and current_length + len(words[i]) + 1 <= target_length:
-                    current_chunk.append(words[i])
-                    current_length += len(words[i]) + 1
-                    i += 1
-                
-                if current_chunk:
-                    chunk = ' '.join(current_chunk)
-                    if min_length <= len(chunk) and len(chunk) <= max_length:
-                        chunks.append(chunk)
-                    current_chunk = [] # reset chunk
-                    current_length = 0
-        if current_chunk:
-            chunk = ' '.join(current_chunk)
-            if min_length <= len(chunk) and len(chunk) <= max_length:
+    while i < len(words):
+        rand = random.random()
+        if rand < 0.4:
+            chunk_size = 1
+        elif rand < 0.7:
+            chunk_size = 2
+        elif rand < 1.0:
+            chunk_size = random.choice([3, 4])
+        
+        if rand < 1.0:  # Handle fixed-size chunks
+            chunk = ' '.join(words[i:i+chunk_size])
+            if len(chunk) <= max_length:
                 chunks.append(chunk)
-    else:
-        return words
+            i += chunk_size
+        else:  # Handle variable-length chunks
+            target_length = random.randint(min_length, max_length)
+            while i < len(words) and current_length + len(words[i]) + 1 <= target_length:
+                current_chunk.append(words[i])
+                current_length += len(words[i]) + 1
+                i += 1
+            
+            if current_chunk:
+                chunk = ' '.join(current_chunk)
+                if min_length <= len(chunk) <= max_length:
+                    chunks.append(chunk)
+                current_chunk, current_length = [], 0
+
+    # Handle any remaining chunk
+    if current_chunk:
+        chunk = ' '.join(current_chunk)
+        if min_length <= len(chunk) <= max_length:
+            chunks.append(chunk)
 
     return chunks
 
@@ -254,6 +227,21 @@ def can_render_chars(font_path, characters):
 
     missing_chars = [char for char in characters if ord(char) not in cmap]
     return (len(missing_chars) == 0), missing_chars
+
+def get_random_background(background_dir):
+    """
+    Get a random background image from the specified directory.
+    
+    Args:
+        background_dir (str): Directory containing background images
+    Returns:
+        PIL.Image: Background image
+    """
+    backgrounds = glob.glob(os.path.join(background_dir, '*.[jp][pn][g]'))  # Get .jpg, .png, .jpeg
+    if not backgrounds:
+        return None
+    bg_path = random.choice(backgrounds)
+    return Image.open(bg_path).convert('RGB')
 
 def get_random_font(font_dir, test_characters):
     """
@@ -284,70 +272,86 @@ def get_random_font(font_dir, test_characters):
     
     return supported_fonts
 
-def log_config(config_path, params):
+def calculate_font_size(draw, sentence, font_path, image_width, image_height, max_font_size=64):
     """
-    Log the generator parameters to a config file.
-    
-    Args:
-        config_path (str): The path to the config file.
-        params (dict): The dictionary of parameters to log.
+    Calculate optimal font size with better proportions
     """
-    with open(config_path, 'a') as f:
-        f.write(f"{params}\n")
+    font_size = max_font_size
+    min_font_size = 24  # Set minimum font size to prevent too small text
+
+    while font_size >= min_font_size:
+        font = ImageFont.truetype(font_path, font_size)
+        text_bbox = draw.textbbox((0,0), sentence, font=font)
+        text_width = text_bbox[2] - text_bbox[0]
+        text_height = text_bbox[3] - text_bbox[1]
+
+        # Check if text fits within 90% of the image dimensions
+        if text_width <= image_width * 0.9 and text_height <= image_height * 0.8:
+            break
+
+        font_size -= 1
+
+    return max(font_size, min_font_size)
 
 def define_augmentations():
     """
-    These augmentations happen on top of the image creation augmentations.
+    These augmentations happen on top of the image creation.
     """
-    augmentations = A.Compose([
+    return A.Compose([
+
         A.OneOf([
+            A.RandomBrightnessContrast(brightness_limit=0.2, contrast_limit=0.2, p=0.4),
+            A.HueSaturationValue(hue_shift_limit=20, sat_shift_limit=30, val_shift_limit=20, p=0.4),
             A.MotionBlur(p=0.2),
             #A.MedianBlur(blur_limit=3, p=0.1),
             #A.Blur(blur_limit=3, p=0.1),
             A.GaussianBlur(blur_limit=3, p=0.1),
-        ], p=0.15),
+        ], p=0.15), # Add these back in to help blend with backgrounds
+
         # #A.ShiftScaleRotate(shift_limit=0.0625, scale_limit=0.2, rotate_limit=20, p=0.3),
         # A.OneOf([
         #     A.RandomBrightnessContrast(brightness_limit=0.2, contrast_limit=0.2, p=0.4),
         #     A.HueSaturationValue(hue_shift_limit=20, sat_shift_limit=30, val_shift_limit=20, p=0.4),
         #     A.RGBShift(r_shift_limit=20, g_shift_limit=20, b_shift_limit=20, p=0.4),
         # ], p=0.5),
+
         # A.OneOf([
         #     A.RandomShadow(p=0.2),
         #     A.RandomRain(p=0.1),
         #     A.RandomSnow(p=0.1),
         #     A.RandomFog(p=0.1),
         # ], p=0.3),
+
         # A.OneOf([
         #     A.CLAHE(p=0.2),
         #     A.ToGray(p=0.2),
         #     A.ChannelShuffle(p=0.2),
         # ], p=0.3),
+
         A.Perspective(scale=(0.05, 0.1), keep_size=True, p=0.3),
         # A.PiecewiseAffine(scale=(0.02, 0.05), p=0.3),
         # A.GaussNoise(var_limit=(10.0, 50.0), p=0.2),
         A.GridDistortion(num_steps=5, distort_limit=0.3, p=0.2),
         # ToTensorV2()
     ])
-    return augmentations
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Generate text images from a text file.")
-    parser.add_argument("input_path", type=str, help="Path to the input text file (can be as large as 60 GB or larger).")
+    parser = argparse.ArgumentParser(description="Generate text images using PIL.")
+    parser.add_argument("input_path", type=str, help="Path to the input text file.")
     parser.add_argument("output_dir", type=str, help="Directory to save the output images and labels.")
-    parser.add_argument("--bytes_to_read", type=int, default=10 ** 6, help="Number of bytes to read from the input file. Default 1 GB.")
+    parser.add_argument("--bytes_to_read", type=int, default=10**6, help="Number of bytes to read from the input file.")
     parser.add_argument("--chunk_count", type=int, default=50, help="Number of text-rows per page.")
     parser.add_argument("--chunk_length", type=int, default=100, help="Maximum length of text row.")
-    parser.add_argument("--create_csv", type=bool, default=True, help="Whether to create a CSV file with labels. Default is True.")
-    parser.add_argument("--wordbased", type=bool, default=False, help="Word-per-image (means word per line in multi-line mode)")
+    parser.add_argument("--create_csv", type=bool, default=True, help="Whether to create a CSV file with labels.")
+    parser.add_argument("--wordbased", type=bool, default=False, help="Word-per-image mode")
 
     args = parser.parse_args()
 
     generate(
-        input_path=args.input_path, 
-        output_dir=args.output_dir, 
-        bytes_to_read=args.bytes_to_read, 
-        chunk_count=args.chunk_count, 
+        input_path=args.input_path,
+        output_dir=args.output_dir,
+        bytes_to_read=args.bytes_to_read,
+        chunk_count=args.chunk_count,
         min_chunk_length=1,
         max_chunk_length=args.chunk_length,
         create_csv=args.create_csv,

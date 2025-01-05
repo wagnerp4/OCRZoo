@@ -88,35 +88,56 @@ python train.py --config data/configs/oscar_config.yaml
 
 ## 📦 Data Generation
 
-The `generator.py` script creates synthetic training data using the `trdg` package.
+The `generator.py` script creates synthetic OCR training data. It requires a text dataset (.txt file) and a set of fonts and backgrounds.
 
+First, you need some text data. You can download a sample text dataset in romanian language.
 ```sh
-python generator.py input.txt output_dir \
-    --bytes_to_read 1000 \
-    --chunk_count 1 \
-    --chunk_length 100
+python data/generation/download_text_dataset.py
 ```
 
-> **Note**: Requires Python ≤3.6. See source for font/background customization.
+Next, consider the following input structure:
+```sh
+generation/
+├── assets
+    ├── fonts # place your fonts here
+    ├── backgrounds # place your backgrounds here
+└── data/
+    ├── input/
+        ├── text-dataset.txt # arbitrary text dataset
+    ├── output/
+        # empty directory
+├── generator.py
+```
+
+Generate synthetic dataset:
+```sh
+python generator.py data/generation/data/input/text-dataset.txt data/generation/data/output/oscar-ocr-v0.1 --bytes_to_read 1000 --chunk_count 1 --chunk_length 100
+```
 
 Output structure:
+```sh
+├── output/
+    ├── oscar-ocr-v0.1/
+      ├── labels.csv
+      ├── labels.txt
+      └── images/
+          ├── image0.png
+          ├── image1.png
+          └── ...
 ```
-dataset/
-├── labels.csv
-├── labels.txt
-└── images/
-    ├── image0.png
-    ├── image1.png
-    └── ...
+
+labels.txt:
+```sh
+{image0.png}\t{text0}
+{image1.png}\t{text1}
+...
 ```
+
+You can use the generated dataset for training your OCR model by chosing the `--data` argument to point to the generated dataset and `--dataset` to `custom`.
 
 ## 📝 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## 👤 Acknowledgments
-
-- Text Generation: [TextRecognitionDataGenerator](https://github.com/Belval/TextRecognitionDataGenerator)
-- Training Format: [deep-text-recognition-benchmark](https://github.com/clovaai/deep-text-recognition-benchmark)
-- Tutorial: [Fine-tuning EasyOCR](https://www.freecodecamp.org/news/how-to-fine-tune-easyocr-with-a-synthetic-dataset/)
 

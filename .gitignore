@@ -9,8 +9,6 @@ data/datasets/*
 
 data/output/*
 !data/output/.gitkeep
-*.pt
-*.safetensors
 
 data/inference/*
 !data/inference/.gitkeep
@@ -18,8 +16,19 @@ data/inference/*
 !data/inference/Balcescu.png.gitkeep
 !data/inference/test_image.png.gitkeep
 
-data/generation/*
-!data/generation/.gitkeep
+data/generation/data/input/*
+!data/generation/data/input/.gitkeep
+
+data/generation/data/output/*
+!data/generation/data/output/.gitkeep
+
+data/generation/assets/backgrounds/*
+!data/generation/assets/backgrounds/.gitkeep
+
+data/generation/assets/fonts/combined
+
+*.pt
+*.safetensors
 
 ### General Ignores ###
 

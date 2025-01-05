@@ -29,7 +29,7 @@ def download_wiki(output_dir):
 
 def download_oscar(output_dir, preview_chars=2000):
     """Download Romanian OSCAR dataset."""
-    output_file = os.path.join(output_dir, "oscar_ro_train.txt")
+    output_file = os.path.join(output_dir, "oscar_text.txt")
     
     if os.path.exists(output_file):
         print(f"OSCAR dataset already exists at {output_file}")

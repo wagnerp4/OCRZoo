@@ -240,5 +240,12 @@ if __name__ == '__main__':
     print(metrics)
     print("Groundtruth:", reference_text)
 
-
     # visualize_image_parts_lines(image_parts[:1])
+
+    # Compute metrics from a predictions JSON file containing multiple prediction-reference pairs.
+    # predfile = r'data\output\oscar_v1.12_5k\trocr-large-handwritten\e17_lr2e-05_b1_fr0.1_tfr1.0_balcesu_test_ckpt_ft\predictions\test_preds_e10.json'
+    # metrics = util.compute_json_metrics(predfile)
+    # print("\nMean Metrics:")
+    # for metric_name, value in metrics['mean_metrics'].items():
+    #     print(f"{metric_name}: {value:.4f}")
+    # individual_metrics = metrics['individual_metrics']

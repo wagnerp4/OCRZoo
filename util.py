@@ -5,6 +5,7 @@ import pandas as pd
 from sklearn.model_selection import train_test_split
 from io import BytesIO
 import matplotlib.pyplot as plt
+from matplotlib.ticker import LogFormatter
 from collections import defaultdict
 import yaml
 from typing import Dict, Any
@@ -18,6 +19,7 @@ import util
 import time
 import logging
 from logging import FileHandler, StreamHandler, Formatter
+import json
 
 cer_metric = load_metric("cer")
 wer_metric = load_metric("wer")
@@ -134,6 +136,8 @@ def compute_all_metrics(predicted_text, reference_text):
         "WER": wer
     }
 
+
+
 def format_lr(lr):
     if 'e' in f"{lr}":
         parts = f"{lr}".split('e')
@@ -154,62 +158,47 @@ def plot_metric(train_data=None, val_data=None, test_data=None, metric_name="los
                 output_dir=None, logger=None, use_log_scale=False, 
                 show_epoch=False, iters_per_epoch=None, high_value_threshold=10):
     """Plot training/validation/test metrics"""
+    # TODO: Highlight learning rate changes in the plot. Needs checkpoint data potentially.
 
     plt.figure(figsize=(10, 6))
 
-    # Initialize empty lists for data
     x_values_train, y_values_train = [], []
     x_values_val, y_values_val = [], []
     x_values_test, y_values_test = [], []
 
-    # -------------------------
-    #  PLOT THE LINES
-    # -------------------------
     def process_data(data):
         """Helper to process data and move to CPU if needed"""
         if not data:
             return [], []
-            
-        # Convert tuples to lists of x and y values
-        x_steps = []
-        y_values = []
+        x_steps, y_values = [], []
         
         for x, y in data:
-            # Handle x values
             if torch.is_tensor(x):
                 x = x.cpu().item()
             x_steps.append(float(x))
-            
-            # Handle y values
             if torch.is_tensor(y):
                 y = y.cpu().item()
             y_values.append(float(y))
             
         return x_steps, y_values
 
-    # Plot TRAIN
     if train_data:
         x_values_train, y_values_train = process_data(train_data)
         plt.plot(x_values_train, y_values_train, label=f"Train {metric_name}", color='blue')
     
-    # Plot VAL
     if val_data:
         x_values_val, y_values_val = process_data(val_data)
         plt.plot(x_values_val, y_values_val, label=f"Val {metric_name}", color='orange')
     
-    # Plot TEST
     if test_data:
         x_values_test, y_values_test = process_data(test_data)
         plt.plot(x_values_test, y_values_test, label=f"Test {metric_name}", color='green')
 
-    # -------------------------
-    #  Automatically decide on log scale?
-    # -------------------------
     if use_log_scale:
-        # Force log scale
         plt.yscale('log')
+        formatter = LogFormatter(labelOnlyBase=False)
+        plt.gca().yaxis.set_major_formatter(formatter)
     else:
-        # Or detect large values automatically
         all_values = []
         if train_data:
             all_values.extend(v for _, v in train_data)
@@ -217,20 +206,17 @@ def plot_metric(train_data=None, val_data=None, test_data=None, metric_name="los
             all_values.extend(v for _, v in val_data)
         if test_data:
             all_values.extend(v for _, v in test_data)
-
         if all_values and max(all_values) > high_value_threshold:
             plt.yscale('log')
+            formatter = LogFormatter(labelOnlyBase=False)
+            plt.gca().yaxis.set_major_formatter(formatter)
 
     # Set y-axis limits for better focus
     plt.ylim(min(min(y_values_train, default=0), min(y_values_val, default=0), min(y_values_test, default=0)) * 0.9,
              max(max(y_values_train, default=1), max(y_values_val, default=1), max(y_values_test, default=1)) * 1.1)
-
     # Improve tick formatting
     plt.gca().yaxis.set_major_formatter(plt.FuncFormatter(lambda x, _: f'{x:.2f}'))
 
-    # -------------------------
-    #  EPOCH MODE vs. ITER MODE
-    # -------------------------
     if show_epoch and iters_per_epoch is not None and iters_per_epoch > 0:
         # We'll display the X-axis ticks in units of epochs (0,1,2,3,...)
         # but the actual data remain at raw iteration positions (0, 200, 400,...).
@@ -257,23 +243,16 @@ def plot_metric(train_data=None, val_data=None, test_data=None, metric_name="los
         plt.title(f"{metric_name} vs. Epoch")
     else:
         # Default iteration-based labeling
+        # One iteration = one batch in training
         plt.xlabel("Iteration")
         plt.title(f"{metric_name} vs. Iteration")
 
-    # -------------------------
-    #  FINALIZE & SAVE
-    # -------------------------
     plt.ylabel(metric_name)
     plt.legend()
     plt.grid(True)
-
-    # Decide naming convention for file
-    x_axis_label = "epoch" if show_epoch else "iteration"
-    save_name = f"{metric_name}_train_val_test_{x_axis_label}.pdf"
-    save_path = os.path.join(output_dir, save_name)
-
+    save_path = os.path.join(output_dir, f"{metric_name}.pdf")
     plt.savefig(save_path)
-    logger.info(f"Saved {metric_name} plot (Train, Val, Test) to {save_path}")
+    logger.info(f"Saved {metric_name} plot to {save_path}")
     plt.close()
 
 def set_seed(seed: int):
@@ -285,10 +264,19 @@ def set_seed(seed: int):
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
 
-def load_config(config_path: str) -> Dict[Any, Any]:
-    """Load YAML config file"""
-    with open(config_path, 'r', encoding='utf-8') as f:
-        return yaml.safe_load(f)
+def load_config(config_path):
+    """Load YAML config file with type conversion for scientific notation."""
+    with open(config_path, 'r') as f:
+        config = yaml.safe_load(f)
+    
+    # Convert scientific notation strings to float
+    if 'lr' in config:
+        try:
+            config['lr'] = float(config['lr'])
+        except (ValueError, TypeError):
+            print(f"Warning: Could not convert learning rate '{config['lr']}' to float")
+    
+    return config
     
 def save_checkpoint(model, optimizer, scheduler, epoch, metrics, best_metrics, 
                     train_metrics, val_metrics, test_metrics, output_dir, model_name, logger):
@@ -303,7 +291,7 @@ def save_checkpoint(model, optimizer, scheduler, epoch, metrics, best_metrics,
         dict: Updated best metrics
     """
     checkpoint_data = {
-        'epoch': epoch + 1,
+        'epoch': epoch,
         'model_state_dict': model.state_dict(),
         'optimizer_state_dict': optimizer.state_dict(),
         'scheduler_state_dict': scheduler.state_dict(),
@@ -366,9 +354,19 @@ def load_checkpoint(checkpoint_path, model, optimizer, scheduler, device, logger
     # Get training progress info
     epoch = checkpoint['epoch']
     best_metrics = checkpoint['best_metrics']
-    train_metrics = checkpoint['train_metrics']
-    val_metrics = checkpoint['val_metrics']
-    test_metrics = checkpoint['test_metrics']
+    
+    # Initialize metrics containers to match train.py structure
+    train_metrics = {'loss': []}
+    val_metrics = {'loss': [], 'char_acc': [], 'wer': []}
+    test_metrics = {'loss': [], 'char_acc': [], 'wer': []}
+    
+    # Load metrics from checkpoint
+    if 'train_metrics' in checkpoint:
+        train_metrics = checkpoint['train_metrics']
+    if 'val_metrics' in checkpoint:
+        val_metrics = checkpoint['val_metrics']
+    if 'test_metrics' in checkpoint:
+        test_metrics = checkpoint['test_metrics']
     
     logger.info(f"Resumed at epoch {epoch} with best metrics: {best_metrics}")
     
@@ -390,8 +388,13 @@ def setup_directories(args):
     model_name = os.path.basename(os.path.normpath(args.model))
     nested_output_dir = os.path.join(base_output_dir, dataset_name, model_name)
     os.makedirs(nested_output_dir, exist_ok=True)
+
+    total_epochs = args.epochs
+    if args.checkpoint:
+        checkpoint = torch.load(args.checkpoint, map_location='cpu')
+        total_epochs = checkpoint['epoch'] + args.epochs
     dir_components = {
-        'epochs': f"e{args.epochs}",
+        'epochs': f"e{total_epochs}",
         'lr': f"lr{util.format_lr(args.lr)}",
         'batch': f"b{args.batchsize}",
         'fraction': f"fr{args.fraction}",
@@ -399,6 +402,7 @@ def setup_directories(args):
         'test_name': os.path.basename(os.path.normpath(args.testdata)) if args.testdata else '',
         'checkpoint': 'ckpt' if args.checkpoint else '',
         'timestamp': time.strftime("%m%d") if args.timestamp else '',
+        'suffix': args.suffix if args.suffix else '',
     }
     output_dir_name = '_'.join(filter(None, [
         dir_components['epochs'],
@@ -407,7 +411,8 @@ def setup_directories(args):
         dir_components['fraction'],
         dir_components['test_frac'],
         dir_components['test_name'],
-        dir_components['checkpoint']
+        dir_components['checkpoint'],
+        dir_components['suffix']
     ]))
     output_dir = util.create_unique_directory(nested_output_dir, output_dir_name)
     os.makedirs(output_dir, exist_ok=True)
@@ -433,69 +438,104 @@ def create_logger(output_dir):
 
 def update_tokenizer(processor, model, special_chars, logger):
     """Updates the tokenizer with special characters and verifies the mappings."""
-
-    # Manual mapping for Romanian special characters
-    # Start with the next available token ID after the existing vocabulary
-    base_token_id = len(processor.tokenizer.get_vocab())
-    manual_char_mapping = {
-        'ă': base_token_id,
-        'â': base_token_id + 1,
-        'î': base_token_id + 2,
-        'ș': base_token_id + 3,
-        'ț': base_token_id + 4,
-        'Ă': base_token_id + 5,
-        'Â': base_token_id + 6,
-        'Î': base_token_id + 7,
-        'Ș': base_token_id + 8,
-        'Ț': base_token_id + 9
-    }
-
-    # Add special tokens with explicit IDs
-    special_tokens = list(manual_char_mapping.keys())
-    processor.tokenizer.add_tokens(special_tokens, special_tokens=True)
     
-    # Resize model embeddings
-    if hasattr(model, 'decoder'):
-        model.decoder.resize_token_embeddings(len(processor.tokenizer))
-    elif hasattr(model, 'text_decoder'):
-        old_embeddings = model.text_decoder.embedding
-        new_embeddings = torch.nn.Embedding(
-            len(processor.tokenizer), 
-            old_embeddings.embedding_dim,
-            padding_idx=old_embeddings.padding_token_id
-        )
-        new_embeddings.weight.data[:old_embeddings.num_embeddings] = old_embeddings.weight.data
-        model.text_decoder.embedding = new_embeddings
+    # Check which special characters need to be added
+    existing_tokens = set(processor.tokenizer.get_vocab().keys())
+    chars_to_add = [char for char in special_chars if char not in existing_tokens]
+    
+    if not chars_to_add:
+        logger.info("All special characters already exist in tokenizer vocabulary")
+        # Create mapping for existing special characters
+        char_to_token_map = {char: processor.tokenizer.convert_tokens_to_ids(char) 
+                           for char in special_chars}
+    else:
+        # Add new special characters to tokenizer
+        num_added_tokens = processor.tokenizer.add_tokens(chars_to_add, special_tokens=True)
+        logger.info(f"Added {num_added_tokens} new special tokens to tokenizer")
+        
+        # Resize model embeddings
+        if hasattr(model, 'decoder'):
+            model.decoder.resize_token_embeddings(len(processor.tokenizer))
+        elif hasattr(model, 'text_decoder'):
+            old_embeddings = model.text_decoder.embedding
+            new_embeddings = torch.nn.Embedding(
+                len(processor.tokenizer), 
+                old_embeddings.embedding_dim,
+                padding_idx=processor.tokenizer.pad_token_id
+            )
+            new_embeddings.weight.data[:old_embeddings.num_embeddings] = old_embeddings.weight.data
+            model.text_decoder.embedding = new_embeddings
+        
+        # Create mapping for all special characters
+        char_to_token_map = {char: processor.tokenizer.convert_tokens_to_ids(char) 
+                           for char in special_chars}
     
     # Create reverse mapping
-    token_to_char_map = {v: k for k, v in manual_char_mapping.items()}
+    token_to_char_map = {v: k for k, v in char_to_token_map.items()}
     
     # Verify mappings
-    logger.info("\nVerifying manual character mappings:")
-    for char, token_id in manual_char_mapping.items():
+    logger.info("\nVerifying character mappings:")
+    for char, token_id in char_to_token_map.items():
         logger.info(f"Mapped '{char}' to token ID {token_id}")
         
-    return manual_char_mapping, token_to_char_map
+    return char_to_token_map, token_to_char_map
 
 def custom_decode(token_ids, tokenizer, token_to_char_map, logger):
-        """Custom decoder that uses manual mappings for special characters"""
-        decoded_chars = []
-        for token_id in token_ids:
-            # Skip padding and special tokens explicitly
-            if token_id in [tokenizer.pad_token_id, tokenizer.bos_token_id, tokenizer.eos_token_id]:
+    """Custom decoder that uses manual mappings for special characters"""
+    decoded_chars = []
+    for token_id in token_ids:
+        # Skip padding and special tokens explicitly
+        if token_id in [tokenizer.pad_token_id, tokenizer.bos_token_id, tokenizer.eos_token_id]:
+            continue
+        
+        # Use manual mapping if available
+        if token_id in token_to_char_map:
+            decoded_chars.append(token_to_char_map[token_id])
+        else:
+            # Use regular tokenizer for other tokens
+            try:
+                char = tokenizer.decode([token_id], skip_special_tokens=True)
+                if char:  # Only append if we got something back
+                    decoded_chars.append(char)
+            except Exception as e:
+                logger.warning(f"Failed to decode token {token_id}: {e}")
                 continue
             
-            # Use manual mapping if available
-            if token_id in token_to_char_map:
-                decoded_chars.append(token_to_char_map[token_id])
-            else:
-                # Use regular tokenizer for other tokens
-                try:
-                    char = tokenizer.decode([token_id], skip_special_tokens=True)
-                    if char:  # Only append if we got something back
-                        decoded_chars.append(char)
-                except Exception as e:
-                    logger.warning(f"Failed to decode token {token_id}: {e}")
-                    continue
-                
-        return ''.join(decoded_chars)
+    return ''.join(decoded_chars)
+
+def compute_json_metrics(predictions_file):
+    """
+    Compute metrics from a predictions JSON file containing multiple prediction-reference pairs.
+    
+    Args:
+        predictions_file (str): Path to the JSON file containing predictions
+        
+    Returns:
+        dict: Dictionary containing aggregated metrics and their mean values
+    """
+    with open(predictions_file, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    
+    # Initialize lists to store metrics for each prediction
+    all_metrics = []
+    
+    # Compute metrics for each prediction-reference pair
+    for item in data['predictions']:
+        pred_text = item['prediction'].strip()
+        ref_text = item['reference'].strip()
+        
+        # Compute metrics for this pair
+        pair_metrics = compute_all_metrics(pred_text, ref_text)
+        all_metrics.append(pair_metrics)
+    
+    # Calculate mean values for each metric
+    mean_metrics = {}
+    if all_metrics:
+        for metric_name in all_metrics[0].keys():
+            values = [m[metric_name] for m in all_metrics]
+            mean_metrics[metric_name] = sum(values) / len(values)
+    
+    return {
+        'individual_metrics': all_metrics,
+        'mean_metrics': mean_metrics
+    }

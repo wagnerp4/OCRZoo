@@ -51,14 +51,14 @@ def parse_args():
         'facebook/nougat-base', 'facebook/nougat-small',
         'microsoft/dit-base', 'microsoft/dit-large', 'custom'
     ])
-    p.add_argument('--special_chars', nargs='+', 
-                   default=["ă", "â", "î", "ș", "ț", "Ă", "Â", "Î", "Ș", "Ț"])
+    p.add_argument('--tokenizer', type=str, default=None, help='Overwrite processor tokenizer')
+    p.add_argument('--special_chars', nargs='+', default=None, help='Add special characters to tokenizer')
     p.add_argument('--checkpoint', type=str, default=None, help='Load checkpoint')
 
     # Training params
     p.add_argument('--epochs', type=int, default=5)
     p.add_argument('--batchsize', type=int, default=4)
-    p.add_argument('--lr', type=float, default=1e-6, help='Learning rate')
+    p.add_argument('--lr', type=float, default=2e-5, help='Learning rate')
     p.add_argument('--lr_patience', type=int, default=2, help='LR scheduler patience')
     p.add_argument('--lr_factor', type=int, default=0.5, help='LR scheduler reduction')
     p.add_argument('--seed', type=int, default=42)
@@ -69,6 +69,8 @@ def parse_args():
     # Output params
     p.add_argument('--output', type=str, default='data/output', help='Output directory')
     p.add_argument('--timestamp', type=bool, default=False, help='Add timestamp to output dir')
+    p.add_argument('--save_predictions', type=bool, default=False, help='Save predictions to file')
+    p.add_argument('--suffix', type=str, default='', help='Suffix for the output directory')
 
     args = p.parse_args()
     if args.config:
@@ -118,6 +120,7 @@ def train(args):
     if args.checkpoint:
         epoch, best_metrics, metrics['train'], metrics['val'], metrics['test'] = \
             load_checkpoint(args.checkpoint, model, optimizer, scheduler, device, logger)
+        args.epochs = epoch + args.epochs
 
     # Train loop
     while epoch <= args.epochs:
@@ -138,17 +141,17 @@ def train(args):
 
         # Validation phase  
         if epoch % args.val_iters == 0:
-            val_metrics = evaluate(model, eval_dataloader, processor, device, args, 
+            val_metrics = evaluate(model, optimizer, eval_dataloader, processor, device, args, 
                 token_to_char_map, logger, epoch, prefix="EVAL")
             metrics['val']['loss'].append((global_step, val_metrics['loss']))
             metrics['val']['wer'].append((global_step, val_metrics['wer']))
             metrics['val']['char_acc'].append((global_step, val_metrics['char_acc']))
 
-            scheduler.step(val_metrics['char_acc'])
+            scheduler.step(val_metrics['loss'])
         
         # Test phase
         if epoch % args.test_iters == 0:
-            test_metrics = evaluate(model, test_dataloader, processor, device, args, 
+            test_metrics = evaluate(model, optimizer, test_dataloader, processor, device, args, 
                 token_to_char_map, logger, epoch, predictions_dir, prefix="TEST")
             metrics['test']['loss'].append((global_step, test_metrics['loss']))
             metrics['test']['wer'].append((global_step, test_metrics['wer']))
@@ -179,7 +182,8 @@ def train(args):
     processor.save_pretrained(output_dir)
     logger.info(f"Model saved to {output_dir}")
 
-def evaluate(model, dataloader, processor, device, args, token_to_char_map, logger, epoch, predictions_dir=None, prefix="EVAL"):
+def evaluate(model, optimizer,dataloader, processor, device, args, 
+             token_to_char_map, logger, epoch, predictions_dir=None, prefix="EVAL"):
     """Run evaluation loop"""
     model.eval()
     metrics_totals = {
@@ -225,8 +229,8 @@ def evaluate(model, dataloader, processor, device, args, token_to_char_map, logg
             if len(pred_str) != len(label_str):
                 pred_str = pred_str * len(label_str) if len(pred_str) == 1 else pred_str[:len(label_str)]
             
-            # Save predictions for test runs
-            if prefix == "TEST":
+            # Save test predictions
+            if prefix == "TEST" and args.save_predictions:
                 scores_list = generation_outputs.scores
                 confidences = calculate_confidence_scores(
                     pred_ids=pred_ids, scores_list=scores_list, 
@@ -273,10 +277,11 @@ def evaluate(model, dataloader, processor, device, args, token_to_char_map, logg
         f"Acc: {metrics_avg['acc']:.4f} | "
         f"CharAcc: {metrics_avg['char_acc']:.4f} | "
         f"LevDist: {metrics_avg['lev_dist']:.4f}"
+        f"LR: {optimizer.param_groups[0]['lr']:.2e}"
     )
 
     # Save test predictions to file
-    if prefix == "TEST":
+    if prefix == "TEST" and args.save_predictions:
         predictions_file = os.path.join(predictions_dir, f'test_preds_e{epoch}.json')
         with open(predictions_file, 'w', encoding='utf-8') as f:
             json.dump({

@@ -127,6 +127,20 @@ def get_processor_and_model(args, logger):
     
     if 'microsoft/trocr' in args.model:
         processor = TrOCRProcessor.from_pretrained(args.model)
+        original_tokenizer = processor.tokenizer
+
+        if args.tokenizer:
+            # Overwrite tokenizer for the language:
+            # i.e. dumitrescustefan/bert-base-romanian-cased-v1 for romanian language
+            new_tokenizer = AutoTokenizer.from_pretrained(args.tokenizer)
+            new_tokenizer.add_special_tokens({
+                'bos_token': '[CLS]',
+                'eos_token': '[SEP]',
+                'pad_token': '[PAD]',
+                'unk_token': '[UNK]'
+            })
+            processor.tokenizer = new_tokenizer
+
         model = VisionEncoderDecoderModel.from_pretrained(args.model)
         model.config.decoder_start_token_id = processor.tokenizer.bos_token_id
         model.config.bos_token_id = processor.tokenizer.bos_token_id

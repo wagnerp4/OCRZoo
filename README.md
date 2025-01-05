@@ -7,10 +7,12 @@
 [Key Features](#-key-features) •
 [Quick Start](#️-quick-start) •
 [Supported Datasets](#-supported-datasets) •
-[Training Examples](#-training-examples)
+[Training Examples](#-training-examples) •
+[Inference](#-inference) •
+[Data Generation](#-data-generation)
 
 <p align="center">
-  <img src="data/logo.png" alt="Project Logo" width="400"/>
+  <img src="data/logo.png" alt="Project Logo" width="600"/>
 </p>
 
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
@@ -27,23 +29,22 @@
 - 🔄 **Data Generation**: Built-in synthetic data generation capabilities
 - 📈 **Monitoring**: Integrated validation and performance tracking
 
----
+
 ## 🛠️ Quick Start
 ```bash
 # Install dependencies
 pip install -r requirements.txt
 
 # Train using default settings
-python train.py --data data/datasets/oscar_v1.12_5k --epochs 5
+python train.py --epochs 5 --dataset MNIST --fraction 0.01
 
 # Run inference
-python inference.py input.png output/checkpoint_dir/best_checkpoint_char_acc.pt
+python inference.py input.png output/MNIST/.../best_checkpoint_char_acc.pt
 ```
 
 ## 📂 Supported Datasets
-
 1. **IAM Words Dataset** - [Download](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
-2. **Romanian Historical Documents** - [Download](https://drive.google.com/drive/folders/1Cm01jChTA63NOoM_9WkMBLkBy8XkxSAB)
+2. **Synthetic Dataset** - [Download](https://drive.google.com/drive/folders/1Cm01jChTA63NOoM_9WkMBLkBy8XkxSAB) or create your own using the `generator.py` script
 3. **MNIST Dataset** - (Auto-downloads)
 
 ## 🧪 Training Examples
@@ -69,7 +70,7 @@ python train.py --data data/datasets/oscar_v1.12_5k \
 python train.py --config data/configs/oscar_config.yaml
 ```
 
-## ⚙️ Training Arguments
+### Training Arguments
 
 | Argument | Description | Default |
 |----------|-------------|---------|
@@ -85,6 +86,36 @@ python train.py --config data/configs/oscar_config.yaml
 | `--lr_patience` | Epochs before LR reduction | `2` |
 | `--val_iters` | Evaluation frequency (epochs) | `1` |
 | `--num_samples` | Validation samples to display | `10` |
+
+## 🔍 Inference
+
+The inference script supports both images and PDFs, with automatic text detection and recognition:
+
+```bash
+# Basic usage
+python inference.py input.jpg path/to/checkpoint.pt
+python inference.py document.pdf path/to/model_directory
+
+# Examples
+python inference.py data/inference/Balcescu.png data\output\oscar_v1.12_5k\trocr-large-handwritten\e17_lr2e-05_b1_fr0.1_tfr1.0_balcesu_test_ckpt_ft\trocr-large-handwritten-best-char_acc.pt
+```
+
+### Features
+- 🖼️ Supports both images (.jpg, .png) and PDFs
+- 📦 Works with both local checkpoints (.pt) and Hugging Face models
+- 📏 Automatic bounding box detection for words/lines
+- 🔄 Special character handling for Romanian diacritics
+- 📊 Built-in evaluation metrics when ground truth is available
+
+### Inference Arguments
+
+| Argument | Description | Required |
+|----------|-------------|----------|
+| `input_path` | Path to input image or PDF | Yes |
+| `model_path` | Path to checkpoint (.pt) or HF model directory | Yes |
+
+### Visualization
+Enable `draw=True` in the script to visualize detected bounding boxes on the input document.
 
 ## 📦 Data Generation
 
@@ -111,7 +142,7 @@ generation/
 
 Generate synthetic dataset:
 ```sh
-python generator.py data/generation/data/input/text-dataset.txt data/generation/data/output/oscar-ocr-v0.1 --bytes_to_read 1000 --chunk_count 1 --chunk_length 100
+python generator.py data/generation/data/input/oscar_text.txt data/generation/data/output/datasetv1 --image_count 50 --sentences_per_page 1 --max_length 100 --characters "ăâîșțĂÂÎȘȚ"
 ```
 
 Output structure:
@@ -141,3 +172,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 👤 Acknowledgments
 
+- https://github.com/microsoft/unilm/tree/master/trocr
+- https://github.com/naver-ai/donut
+- https://github.com/facebookresearch/nougat

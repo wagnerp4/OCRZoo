@@ -222,15 +222,17 @@ def generate(args):
 
                     # Final check on combined image
                     if not has_black_bars(combined_image):
-                        img_filename = os.path.join(image_dir_path, f'image{k}.png')
-                        combined_image.save(img_filename)
+                        img_filename = f'image{k}.png'  # Simplified filename
+                        full_img_path = os.path.join(image_dir_path, img_filename)
+                        combined_image.save(full_img_path)
 
+                        # Write simplified paths to files
                         f.write(f'{img_filename}\t{temp_page_string}\n')
                         if args.create_csv:
                             writer.writerow([img_filename, temp_page_string.strip()])
 
                         k += 1
-                        pbar.update(1)  # Update progress bar
+                        pbar.update(1)
 
     finally:
         # Make sure we close the file even if there's an error

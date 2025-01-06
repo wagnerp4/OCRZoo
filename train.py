@@ -24,7 +24,7 @@ from models import (
     generate_step, calculate_confidence_scores,
 )
 from dataset import (
-    create_dataset,
+    init_dataset,
 )
 
 def parse_args():
@@ -72,6 +72,10 @@ def parse_args():
     p.add_argument('--save_predictions', type=bool, default=False, help='Save predictions to file')
     p.add_argument('--suffix', type=str, default='', help='Suffix for the output directory')
 
+    # Add augmentation flag
+    p.add_argument('--use_augmentation', type=bool, default=False,
+                  help='Whether to use data augmentation during training')
+
     args = p.parse_args()
     if args.config:
         config = load_config(args.config)
@@ -93,7 +97,7 @@ def train(args):
     model.to(device)
 
     # Create datasets and dataloaders
-    datasets = create_dataset(args, processor, args.fraction, args.test_frac, logger)
+    datasets = init_dataset(args, processor, args.fraction, args.test_frac, logger)
     train_dataloader = DataLoader(datasets['train'], batch_size=args.batchsize, shuffle=True)
     eval_dataloader = DataLoader(datasets['eval'], batch_size=args.batchsize)
     test_dataloader = DataLoader(datasets['test'], batch_size=args.batchsize)

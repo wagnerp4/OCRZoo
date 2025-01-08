@@ -2,7 +2,7 @@
 
 # Transformer-Based OCR
 
-**A Modern Framework for Training Transformer-Based Text Detection Models**
+**A Framework for Training Transformer-Based Text Detection Models**
 
 [Key Features](#-key-features) •
 [Quick Start](#️-quick-start) •
@@ -11,24 +11,13 @@
 [Inference](#-inference) •
 [Data Generation](#-data-generation)
 
-<p align="center">
+<!-- <p align="center">
   <img src="data/logo.png" alt="Project Logo" width="600"/>
-</p>
+</p> -->
 
-[![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
+<!-- [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/) -->
 
 </div>
-
-## 🎯 Key Features
-
-- 🚀 **High Performance**: State-of-the-art transformer architectures for OCR
-- 🛠️ **Flexible**: Support for multiple datasets (IAM, MNIST, custom data)
-- 📊 **Easy Training**: Simple CLI interface with comprehensive configuration options
-- 🔄 **Data Generation**: Built-in synthetic data generation capabilities
-- 📈 **Monitoring**: Integrated validation and performance tracking
-
 
 ## 🛠️ Quick Start
 ```bash
@@ -39,35 +28,63 @@ pip install -r requirements.txt
 python train.py --epochs 5 --dataset MNIST --fraction 0.01
 
 # Run inference
-python inference.py input.png output/MNIST/.../best_checkpoint_char_acc.pt
+python inference.py --image_path input.png --model_path data/output/MNIST/.../best_checkpoint_char_acc.pt
 ```
 
 ## 📂 Supported Datasets
-1. **IAM Words Dataset** - [Download](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
-2. **Synthetic Dataset** - [Download](https://drive.google.com/drive/folders/1Cm01jChTA63NOoM_9WkMBLkBy8XkxSAB) or create your own using the `generator.py` script
+1. **IAM Words Dataset** - [Download Link](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
+2. **Synthetic Dataset** - Romanian examples at [Download Link](https://drive.google.com/drive/folders/1ErvjszLBqVIrO7wnsVUc6zWv5CtPmgF_?usp=sharing) or create your own using the `generator.py` script. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure.
 3. **MNIST Dataset** - (Auto-downloads)
+4. **SROIE Dataset** - (Auto-downloads with kaggle credentials) [Download Link](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
 
-## 🧪 Training Examples
+### Kaggle Setup:
+You can to set up kaggle credentials to automatically download the SROIE, and IAM datasets.
+Else you can download the dataset manually from the kaggle website.
+Setup kaggle credentials:
+1. First, create a Kaggle account if you don't have one at https://www.kaggle.com
+2. Once logged in, go to your account settings:
+- Click on your profile picture
+- Go to "Settings"
+- Scroll down to "API" section
+- Click "Create New Token"
+- This will download a file called kaggle.json
+3. Create a directory in your home directory called `.kaggle`
+```bash
+# On Windows:
+mkdir %USERPROFILE%\.kaggle
+
+# On Linux/Mac:
+mkdir ~/.kaggle
+```
+4. Move the kaggle.json file to the ~/.kaggle/ directory
+- Ensure the file permissions are secure: chmod 600 ~/.kaggle/kaggle.json
+3.Install kaggle if you haven't:
+```bash
+pip install kaggle
+```
+
+
+## 🧪 Training
 
 ```sh
 # Basic training
-python train.py --data data/datasets/oscar_v1.12_5k --epochs 5
+python train.py --data data/datasets/ocr_dataset --epochs 5
 
 # Different datasets
 python train.py --data data/datasets/iam_words --epochs 5 --dataset IAM
 python train.py --epochs 5 --dataset MNIST --fraction 0.01  # Auto-downloads
 
 # Alternative models
-python train.py --data data/datasets/oscar_v1.12_5k --model naver-clova-ix/donut-base --batchsize 1
-python train.py --data data/datasets/oscar_v1.12_5k --model facebook/nougat-base --batchsize 4
+python train.py --data data/datasets/ocr_dataset --model naver-clova-ix/donut-base --batchsize 1
+python train.py --data data/datasets/ocr_dataset --model facebook/nougat-base --batchsize 4
 
 # Resume from checkpoint
-python train.py --data data/datasets/oscar_v1.12_5k \
-                --checkpoint data/output/oscar_v1.12_5k/trocr-large-handwritten/e20_lr1e-06_b4_1222/best_checkpoint.pt \
+python train.py --data data/datasets/ocr_dataset \
+                --checkpoint data/output/ocr_dataset/trocr-large-handwritten/e20_lr1e-06_b4_1222/best_checkpoint.pt \
                 --epochs 20
 
 # Use config file
-python train.py --config data/configs/oscar_config.yaml
+python train.py --config data/configs/ocr_config.yaml
 ```
 
 ### Training Arguments
@@ -89,39 +106,51 @@ python train.py --config data/configs/oscar_config.yaml
 
 ## 🔍 Inference
 
-The inference script supports both images and PDFs, with automatic text detection and recognition:
-
 ```bash
-# Basic usage
-python inference.py input.jpg path/to/checkpoint.pt
-python inference.py document.pdf path/to/model_directory
+# Basic usage with just an image
+python inference.py --image_path path/to/image.jpg
 
-# Examples
-python inference.py data/inference/Balcescu.png data\output\oscar_v1.12_5k\trocr-large-handwritten\e17_lr2e-05_b1_fr0.1_tfr1.0_balcesu_test_ckpt_ft\trocr-large-handwritten-best-char_acc.pt
+# Using a specific model and checkpoint
+python inference.py --image_path path/to/image.jpg --model_path path/to/model --checkpoint_path path/to/checkpoint.pt
+
+# Using all options
+python inference.py --image_path path/to/image.jpg \
+                   --model_path custom/model/path \
+                   --checkpoint_path custom/checkpoint.pt \
+                   --reference_text_path custom/reference.txt \
+                   --predictions_file custom/predictions.json \
+                   --draw # Draw bounding boxes on the image
+
+# One-line string:
+python inference.py --image_path data\inference\Balcescu.png --checkpoint_path data\output\ocr_dataset\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt --predictions_file data\output\ocr_dataset\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt
 ```
 
-### Features
-- 🖼️ Supports both images (.jpg, .png) and PDFs
-- 📦 Works with both local checkpoints (.pt) and Hugging Face models
-- 📏 Automatic bounding box detection for words/lines
-- 🔄 Special character handling for Romanian diacritics
-- 📊 Built-in evaluation metrics when ground truth is available
+## 📊 Benchmarks
 
-### Inference Arguments
+The TrOCR framework has been evaluated on multiple datasets, showing strong performance on both handwritten and historical document recognition tasks:
 
-| Argument | Description | Required |
-|----------|-------------|----------|
-| `input_path` | Path to input image or PDF | Yes |
-| `model_path` | Path to checkpoint (.pt) or HF model directory | Yes |
+### Performance Overview
 
-### Visualization
-Enable `draw=True` in the script to visualize detected bounding boxes on the input document.
+| Dataset | Model | WER (%) | CER (%) | Char Acc (%) | Test Loss |
+|---------|--------|----------|----------|--------------|-----------|
+| IAM Words | TrOCR-large | 12.33 | 5.32 | 92.61 | 0.0059 |
+
+### Dataset Details
+- **IAM Words**: Standard benchmark for English handwritten text recognition
+- **OSCAR**: Custom 5k sample dataset with mixed printed/handwritten text
+
+### Key Observations
+- Strong performance on standard handwriting benchmarks (IAM)
+- Robust handling of mixed printed/handwritten content (OSCAR v2)
+- Acceptable performance on historical documents despite their complexity
+- Character-level accuracy consistently above 84% across all datasets
+- Lower loss on historical documents mainly due corroded samples in the synthetic dataset
 
 ## 📦 Data Generation
 
-The `generator.py` script creates synthetic OCR training data. It requires a text dataset (.txt file) and a set of fonts and backgrounds.
+The `generator.py` script creates synthetic OCR training data. It requires a text dataset (.txt file) and a set of fonts and backgrounds. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure. You may run into some issues setting it up, because the trdg package does not receive support anymore. But once set up the integrated generator has better augmentation than the generator offered here.
 
-First, you need some text data. You can download a sample text dataset in romanian language.
+You can download two romanian language datasets (wiki-dump and OSCAR dataset) using this script:
 ```sh
 python data/generation/download_text_dataset.py
 ```
@@ -140,15 +169,14 @@ generation/
 ├── generator.py
 ```
 
-Generate synthetic dataset:
+Run this command in your environment to generate synthetic dataset:
 ```sh
-python generator.py data/generation/data/input/oscar_text.txt data/generation/data/output/datasetv1 --image_count 50 --sentences_per_page 1 --max_length 100 --characters "ăâîșțĂÂÎȘȚ"
+python generator.py data/generation/data/input/text-dataset.txt data/generation/data/output/ocr_dataset --image_count 50 --sentences_per_page 1 --max_length 100 --characters "ăâîșțĂÂÎȘȚ"
 ```
-
-Output structure:
+We get a new directoru in under *generation/data/output*:
 ```sh
 ├── output/
-    ├── oscar-ocr-v0.1/
+    ├── ocr_dataset/
       ├── labels.csv
       ├── labels.txt
       └── images/
@@ -166,12 +194,10 @@ labels.txt:
 
 You can use the generated dataset for training your OCR model by chosing the `--data` argument to point to the generated dataset and `--dataset` to `custom`.
 
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
 ## 👤 Acknowledgments
 
 - https://github.com/microsoft/unilm/tree/master/trocr
+- https://github.com/Belval/TextRecognitionDataGenerator
+- https://www.kaggle.com/datasets/urbikn/sroie-datasetv2/data
 - https://github.com/naver-ai/donut
 - https://github.com/facebookresearch/nougat

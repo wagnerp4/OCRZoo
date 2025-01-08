@@ -10,11 +10,15 @@ import numpy as np
 from torchvision.datasets import MNIST
 from torchvision import transforms
 import albumentations as A
+import shutil
+
+# -------------
+# BENCHMARK DATASETS
+# -------------
 
 class IAMDataset(Dataset):
     """
     IAM words/sentences dataset
-    Data: 
     https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database 
     ---------------------
     dataroot
@@ -142,6 +146,433 @@ class IAMDataset(Dataset):
             datasets['test'] = IAMDataset(df=new_test_df, processor=processor, max_target_length=128)
         
         return datasets
+
+class MNISTDataset(Dataset):
+    """
+    MNIST Dataset
+    https://pytorch.org/vision/0.20/generated/torchvision.datasets.MNIST.html 
+    """
+    def __init__(self, root_dir, processor, df=None, max_target_length=128, downloadable=True):
+        from torchvision.datasets import MNIST
+        from torchvision import transforms
+        
+        self.processor = processor
+        self.max_target_length = max_target_length
+        self.df = df
+        self.downloadable = downloadable
+        
+        # Define transforms to convert to RGB (MNIST is grayscale)
+        self.transform = transforms.Compose([
+            transforms.Lambda(lambda x: x.convert('RGB')),
+            transforms.ToTensor(),
+            transforms.ToPILImage()  # Convert back to PIL for processor
+        ])
+        
+        self.mnist = MNIST(root_dir, train=True, download=True)
+
+    def __len__(self):
+        return len(self.df) if self.df is not None else len(self.mnist)
+
+    def __getitem__(self, idx):
+        if self.df is not None:
+            image_id = self.df.iloc[idx]['image_id']
+            label = self.df.iloc[idx]['transcription']
+            image, _ = self.mnist[image_id]
+        else:
+            image, label = self.mnist[idx]
+            label = str(label)
+        
+        # Convert to RGB and preprocess
+        image = self.transform(image)
+        pixel_values = self.processor(image, return_tensors="pt").pixel_values
+        
+        # Tokenize label
+        labels = self.processor.tokenizer(
+            text_target=label,
+            padding="max_length",
+            max_length=self.max_target_length,
+            truncation=True
+        ).input_ids
+        
+        # Replace padding token id with -100 for loss calculation
+        labels = [
+            label if label != self.processor.tokenizer.pad_token_id else -100 
+            for label in labels
+        ]
+
+        return {
+            "pixel_values": pixel_values.squeeze(),
+            "labels": torch.tensor(labels)
+        }
+
+    @classmethod
+    def create_dataset(cls, datapath, processor, fraction, test_frac, args, logger):
+        """Create MNIST dataset splits"""
+        
+        # Load the full dataset
+        mnist = MNIST(datapath, train=True, download=True)
+        
+        # Create a DataFrame similar to other datasets
+        df = pd.DataFrame({
+            'image_id': range(len(mnist)),
+            'transcription': [str(label) for _, label in mnist],
+        })
+        
+        # Split dataset
+        df = df.sample(frac=fraction, random_state=args.seed).reset_index(drop=True)
+        train_df, remainder_df = train_test_split(df, test_size=0.4, random_state=args.seed)
+        eval_df, test_df = train_test_split(remainder_df, test_size=0.5, random_state=args.seed)
+        
+        datasets = {
+            'train': MNISTDataset(datapath, processor, df=train_df, use_augmentation=args.use_augmentation),
+            'eval': MNISTDataset(datapath, processor, df=eval_df, use_augmentation=args.use_augmentation),
+            'test': MNISTDataset(datapath, processor, df=test_df, use_augmentation=args.use_augmentation)
+        }
+        
+        if args.testdata:
+            logger.info(f"Replacing test set with data from {args.testdata}")
+            new_test_df = pd.read_csv(
+                os.path.join(args.testdata, "labels.txt"), 
+                sep='\t', 
+                header=None, 
+                names=["file_name", "text"]
+            )
+            new_test_df = new_test_df.rename(columns={'text': 'transcription'})
+            new_test_df = new_test_df.sample(frac=test_frac, random_state=args.seed).reset_index(drop=True)
+            datasets['test'] = MNISTDataset(args.testdata, processor, df=new_test_df)
+        
+        return datasets
+
+class SROIEDataset(Dataset):
+    """
+    SROIE (Scanned Receipt OCR and Information Extraction) Dataset
+    https://www.kaggle.com/datasets/urbikn/sroie-datasetv2/data
+    Data: ICDAR 2019 Competition Dataset
+    ---------------------
+    dataroot
+    ├── train
+    │   ├── box/
+    │   │   └── *.txt (bounding box coordinates and text)
+    │   └── img/
+    │       └── *.jpg (receipt images)
+    └── test
+        ├── box/
+        │   └── *.txt
+        └── img/
+            └── *.jpg
+    ---------------------
+    """
+    def __init__(self, root_dir, processor, max_target_length=128, df=None, 
+                 split='train', use_augmentation=False):
+        self.root_dir = root_dir
+        self.processor = processor
+        self.max_target_length = max_target_length
+        self.split = split
+        self.transform = get_train_augmentations() if split == 'train' and use_augmentation else None
+        
+        if df is not None:
+            self.df = df
+        else:
+            self.df = self._load_dataset()
+
+    def __len__(self):
+        return len(self.df)
+
+    def _load_dataset(self):
+        """Load and process the SROIE dataset"""
+        split_dir = os.path.join(self.root_dir, self.split)
+        img_dir = os.path.join(split_dir, 'img')
+        box_dir = os.path.join(split_dir, 'box')
+        
+        data = []
+        
+        # Process each image and its corresponding box file
+        for img_file in os.listdir(img_dir):
+            if not img_file.endswith('.jpg'):
+                continue
+                
+            base_name = os.path.splitext(img_file)[0]
+            box_file = os.path.join(box_dir, f"{base_name}.txt")
+            
+            if not os.path.exists(box_file):
+                continue
+                
+            # Read bounding boxes and text
+            try:
+                # Try UTF-8 first
+                with open(box_file, 'r', encoding='utf-8') as f:
+                    lines = f.readlines()
+            except UnicodeDecodeError:
+                try:
+                    # Try latin-1 if UTF-8 fails
+                    with open(box_file, 'r', encoding='latin-1') as f:
+                        lines = f.readlines()
+                except UnicodeDecodeError:
+                    # If both fail, try with errors='ignore'
+                    with open(box_file, 'r', encoding='utf-8', errors='ignore') as f:
+                        lines = f.readlines()
+            
+            # Process the lines
+            for line in lines:
+                parts = line.strip().split(',', 8)
+                if len(parts) != 9:
+                    continue
+                        
+                coords = [float(x) for x in parts[:8]]
+                text = parts[8]
+                
+                data.append({
+                    'image_path': os.path.join(img_dir, img_file),
+                    'coords': coords,
+                    'text': text,
+                    'base_name': base_name
+                })
+                
+        return pd.DataFrame(data)
+
+    def _crop_image(self, image, coords):
+        """Crop image using quadrilateral coordinates"""
+        # Convert coordinates to numpy array
+        coords = np.array(coords).reshape(-1, 2)
+        
+        # Get bounding box
+        x_min, y_min = np.min(coords, axis=0)
+        x_max, y_max = np.max(coords, axis=0)
+        
+        # Crop with some padding
+        padding = 2
+        x_min, y_min = max(0, int(x_min - padding)), max(0, int(y_min - padding))
+        x_max, y_max = min(image.width, int(x_max + padding)), min(image.height, int(y_max + padding))
+        
+        return image.crop((x_min, y_min, x_max, y_max))
+
+    def __getitem__(self, idx):
+        """Get a single item from the dataset"""
+        file_path = self.df['file_path'].iloc[idx]
+        text = self.df['transcription'].iloc[idx]
+        coords = self.df['coords'].iloc[idx]  # Get coordinates for cropping
+
+        # Load and convert image
+        image = Image.open(file_path).convert("RGB")
+        
+        # Crop the image using the coordinates
+        cropped_image = self._crop_image(image, coords)
+        
+        # Apply augmentations if enabled
+        if self.transform:
+            image_np = np.array(cropped_image)
+            augmented = self.transform(image=image_np)
+            cropped_image = Image.fromarray(augmented['image'])
+
+        # Process image and text
+        encoding = self.processor(
+            cropped_image,  # Use the cropped image
+            text,
+            return_tensors="pt",
+            padding="max_length",
+            max_length=self.max_target_length,
+            truncation=True
+        )
+        
+        # Remove batch dimension
+        for k, v in encoding.items():
+            encoding[k] = v.squeeze(dim=0)
+            
+        return encoding
+
+    @classmethod
+    def create_dataset(cls, datapath, processor, fraction, test_frac, args, logger):
+        """Create dataset from SROIE format"""
+        try:
+            # Check if dataset needs to be downloaded
+            if not os.path.exists(datapath) or not os.listdir(datapath):
+                logger.info("SROIE dataset not found. Attempting to download...")
+                try:
+                    import kaggle
+                    os.makedirs(datapath, exist_ok=True)
+                    
+                    # Download dataset using kaggle API
+                    kaggle.api.authenticate()
+                    kaggle.api.dataset_download_files(
+                        'urbikn/sroie-datasetv2',
+                        path=datapath,
+                        unzip=True
+                    )
+                    
+                    nested_dir = os.path.join(datapath, 'SROIE2019')  # The nested directory created
+                    if os.path.exists(nested_dir):
+                        try:
+                            # Move contents up one level using shutil
+                            for item in os.listdir(nested_dir):
+                                src = os.path.join(nested_dir, item)
+                                dst = os.path.join(datapath, item)
+                                if os.path.exists(dst):  # If destination already exists, remove it
+                                    if os.path.isdir(dst):
+                                        shutil.rmtree(dst)
+                                    else:
+                                        os.remove(dst)
+                                shutil.move(src, dst)  # Use shutil.move instead of os.rename
+                            # Remove now-empty nested directory
+                            shutil.rmtree(nested_dir)
+                            logger.info("Fixed nested directory structure")
+                        except Exception as e:
+                            logger.warning(f"Could not fix directory structure: {e}")
+                            logger.info("You may need to manually move files from SROIE2019/SROIE2019/* to SROIE2019/*")
+                    
+                    if not os.path.exists(os.path.join(datapath, 'train')) or \
+                       not os.path.exists(os.path.join(datapath, 'test')):
+                        raise RuntimeError("Dataset download seems incomplete")
+                    logger.info(f"Successfully downloaded SROIE dataset to: {datapath}")
+                    
+                except ImportError:
+                    logger.error("kaggle package not installed. Install with: pip install kaggle")
+                    raise
+                except Exception as e:
+                    logger.error(f"Failed to download SROIE dataset: {e}")
+                    logger.info("To use kaggle API, you need to:")
+                    logger.info("1. Install kaggle: pip install kaggle")
+                    logger.info("2. Set up Kaggle credentials:")
+                    logger.info("   - Go to https://www.kaggle.com/settings/account")
+                    logger.info("   - Click 'Create New Token' to download kaggle.json")
+                    logger.info("   - Place kaggle.json in ~/.kaggle/ (Linux/Mac) or %USERPROFILE%\\.kaggle\\ (Windows)")
+                    logger.info("   - Ensure file permissions are secure: chmod 600 ~/.kaggle/kaggle.json")
+                    raise
+
+            # Process training data
+            train_data = []
+            train_dir = os.path.join(datapath, 'train')
+            train_img_dir = os.path.join(train_dir, 'img')
+            train_box_dir = os.path.join(train_dir, 'box')
+
+            # Process each image in training set
+            for img_file in os.listdir(train_img_dir):
+                if not img_file.endswith('.jpg'):
+                    continue
+                
+                base_name = os.path.splitext(img_file)[0]
+                box_file = os.path.join(train_box_dir, f"{base_name}.txt")
+                
+                if not os.path.exists(box_file):
+                    logger.warning(f"Missing box file for {img_file}")
+                    continue
+                
+                # Read bounding boxes and text with multiple encoding attempts
+                try:
+                    # Try UTF-8 first
+                    with open(box_file, 'r', encoding='utf-8') as f:
+                        lines = f.readlines()
+                except UnicodeDecodeError:
+                    logger.error(f"Failed to read {box_file} with UTF-8 encoding")
+                    continue
+                
+                # Process the lines
+                for line in lines:
+                    parts = line.strip().split(',', 8)
+                    if len(parts) != 9:
+                        continue
+                        
+                    coords = [float(x) for x in parts[:8]]
+                    text = parts[8]
+                    
+                    train_data.append({
+                        'file_path': os.path.join(train_img_dir, img_file),
+                        'coords': coords,
+                        'transcription': text,
+                        'base_name': base_name
+                    })
+
+            # Convert to DataFrame and apply fraction
+            train_df = pd.DataFrame(train_data)
+            train_df = train_df[['file_path', 'transcription', 'coords']]
+            train_df = train_df.sample(frac=fraction, random_state=args.seed).reset_index(drop=True)
+            
+            # Split training data into train and eval
+            train_df, eval_df = train_test_split(train_df, test_size=0.2, random_state=args.seed)
+            
+            # Create datasets
+            datasets = {
+                'train': cls(datapath, processor, df=train_df, split='train', use_augmentation=args.use_augmentation),
+                'eval': cls(datapath, processor, df=eval_df, split='train', use_augmentation=args.use_augmentation),
+                'test': None  # Will be filled below
+            }
+            
+            # Process test data or use provided test data
+            if args.testdata:
+                logger.info(f"Using provided test data from {args.testdata}")
+                new_test_df = pd.read_csv(
+                    os.path.join(args.testdata, "labels.txt"), 
+                    sep='\t', header=None, 
+                    names=["file_name", "text"]
+                )
+                new_test_df['file_name'] = new_test_df['file_name'].apply(lambda x: x + 'g' if x.endswith('jp') else x)
+                new_test_df['file_path'] = new_test_df['file_name'].apply(
+                    lambda x: os.path.join(args.testdata, "images", x)
+                )
+                new_test_df = new_test_df.sample(frac=test_frac, random_state=args.seed).reset_index(drop=True)
+                datasets['test'] = cls(args.testdata, processor, df=new_test_df)
+            else:
+                # Use SROIE test set
+                test_data = []
+                test_dir = os.path.join(datapath, 'test')
+                test_img_dir = os.path.join(test_dir, 'img')
+                test_box_dir = os.path.join(test_dir, 'box')
+                
+                # Process each image in test set
+                for img_file in os.listdir(test_img_dir):
+                    if not img_file.endswith('.jpg'):
+                        continue
+                    
+                    base_name = os.path.splitext(img_file)[0]
+                    box_file = os.path.join(test_box_dir, f"{base_name}.txt")
+                    
+                    if not os.path.exists(box_file):
+                        logger.warning(f"Missing box file for {img_file}")
+                        continue
+                    
+                    # Read bounding boxes and text
+                    try:
+                        # Try UTF-8 first
+                        with open(box_file, 'r', encoding='utf-8') as f:
+                            lines = f.readlines()
+                    except UnicodeDecodeError:
+                        logger.error(f"Failed to read {box_file} with UTF-8 encoding")
+                        continue
+                    
+                    # Process the lines
+                    for line in lines:
+                        parts = line.strip().split(',', 8)
+                        if len(parts) != 9:
+                            continue
+                                
+                        coords = [float(x) for x in parts[:8]]
+                        text = parts[8]
+                        
+                        test_data.append({
+                            'file_path': os.path.join(test_img_dir, img_file),
+                            'coords': coords,
+                            'transcription': text,
+                            'base_name': base_name
+                        })
+                
+                test_df = pd.DataFrame(test_data)
+                test_df = test_df[['file_path', 'transcription', 'coords']]
+                test_df = test_df.sample(frac=test_frac, random_state=args.seed).reset_index(drop=True)
+                datasets['test'] = cls(datapath, processor, df=test_df, split='test', use_augmentation=args.use_augmentation)
+            
+            # Log dataset sizes
+            logger.info(f"Number of training examples: {len(datasets['train'])}")
+            logger.info(f"Number of validation examples: {len(datasets['eval'])}")
+            logger.info(f"Number of test examples: {len(datasets['test'])}")
+            
+            return datasets
+            
+        except Exception as e:
+            logger.error(f"Error creating SROIE dataset: {e}")
+            raise
+
+# -------------
+# CUSTOM DATASETS
+# -------------
 
 class SimpleDataset(Dataset):
     """
@@ -276,100 +707,9 @@ class SimpleDataset(Dataset):
             return file_name + 'g'
         return file_name
 
-class MNISTDataset(Dataset):
-    """
-    MNIST Dataset from torchvision.datasets
-    """
-    def __init__(self, root_dir, processor, df=None, max_target_length=128, downloadable=True):
-        from torchvision.datasets import MNIST
-        from torchvision import transforms
-        
-        self.processor = processor
-        self.max_target_length = max_target_length
-        self.df = df
-        self.downloadable = downloadable
-        
-        # Define transforms to convert to RGB (MNIST is grayscale)
-        self.transform = transforms.Compose([
-            transforms.Lambda(lambda x: x.convert('RGB')),
-            transforms.ToTensor(),
-            transforms.ToPILImage()  # Convert back to PIL for processor
-        ])
-        
-        self.mnist = MNIST(root_dir, train=True, download=True)
-
-    def __len__(self):
-        return len(self.df) if self.df is not None else len(self.mnist)
-
-    def __getitem__(self, idx):
-        if self.df is not None:
-            image_id = self.df.iloc[idx]['image_id']
-            label = self.df.iloc[idx]['transcription']
-            image, _ = self.mnist[image_id]
-        else:
-            image, label = self.mnist[idx]
-            label = str(label)
-        
-        # Convert to RGB and preprocess
-        image = self.transform(image)
-        pixel_values = self.processor(image, return_tensors="pt").pixel_values
-        
-        # Tokenize label
-        labels = self.processor.tokenizer(
-            text_target=label,
-            padding="max_length",
-            max_length=self.max_target_length,
-            truncation=True
-        ).input_ids
-        
-        # Replace padding token id with -100 for loss calculation
-        labels = [
-            label if label != self.processor.tokenizer.pad_token_id else -100 
-            for label in labels
-        ]
-
-        return {
-            "pixel_values": pixel_values.squeeze(),
-            "labels": torch.tensor(labels)
-        }
-
-    @classmethod
-    def create_dataset(cls, datapath, processor, fraction, test_frac, args, logger):
-        """Create MNIST dataset splits"""
-        
-        # Load the full dataset
-        mnist = MNIST(datapath, train=True, download=True)
-        
-        # Create a DataFrame similar to other datasets
-        df = pd.DataFrame({
-            'image_id': range(len(mnist)),
-            'transcription': [str(label) for _, label in mnist],
-        })
-        
-        # Split dataset
-        df = df.sample(frac=fraction, random_state=args.seed).reset_index(drop=True)
-        train_df, remainder_df = train_test_split(df, test_size=0.4, random_state=args.seed)
-        eval_df, test_df = train_test_split(remainder_df, test_size=0.5, random_state=args.seed)
-        
-        datasets = {
-            'train': MNISTDataset(datapath, processor, df=train_df, use_augmentation=args.use_augmentation),
-            'eval': MNISTDataset(datapath, processor, df=eval_df, use_augmentation=args.use_augmentation),
-            'test': MNISTDataset(datapath, processor, df=test_df, use_augmentation=args.use_augmentation)
-        }
-        
-        if args.testdata:
-            logger.info(f"Replacing test set with data from {args.testdata}")
-            new_test_df = pd.read_csv(
-                os.path.join(args.testdata, "labels.txt"), 
-                sep='\t', 
-                header=None, 
-                names=["file_name", "text"]
-            )
-            new_test_df = new_test_df.rename(columns={'text': 'transcription'})
-            new_test_df = new_test_df.sample(frac=test_frac, random_state=args.seed).reset_index(drop=True)
-            datasets['test'] = MNISTDataset(args.testdata, processor, df=new_test_df)
-        
-        return datasets
+# -------------
+# UTILS
+# -------------
 
 def validate_files(df, logger):
     """Validate that all image files exist"""
@@ -387,7 +727,8 @@ def init_dataset(args, processor, fraction, test_frac, logger):
     dataset_classes = {
         'custom': SimpleDataset,
         'IAM': IAMDataset,
-        'MNIST': MNISTDataset
+        'MNIST': MNISTDataset,
+        'SROIE': SROIEDataset
     }
     if args.dataset not in dataset_classes:
         raise ValueError(f"Dataset {args.dataset} not available")
@@ -487,4 +828,3 @@ def get_train_augmentations():
         # Ensure consistent size and padding
         A.PadIfNeeded(min_height=64, min_width=64, border_mode=0, value=(255, 255, 255), p=1.0),
     ])
-

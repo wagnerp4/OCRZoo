@@ -76,6 +76,8 @@ def generate(args):
         image_dir_path = os.path.join(args.output_dir, 'images')
         os.makedirs(image_dir_path, exist_ok=True)
         labels_txt_path = os.path.join(args.output_dir, 'labels.txt')
+
+        # Initialize CSV if needed
         if args.create_csv:
             csv_file = open(os.path.join(args.output_dir, 'labels.csv'), 'w', newline='', encoding='utf-8')
             writer = csv.writer(csv_file)
@@ -92,11 +94,10 @@ def generate(args):
 
         # Create a progress bar for the overall generation
         pbar = tqdm(total=args.image_count, desc="Generating images")
+        k = 0  # Counter for saved images
+        attempts = 0  # Counter for generation attempts
         
         with open(labels_txt_path, 'w', encoding='utf-8') as f:
-            k = 0  # Counter for saved images
-            attempts = 0  # Counter for generation attempts
-
             while k < args.image_count:
                 attempts += 1
                 
@@ -117,7 +118,7 @@ def generate(args):
                 
                 # Create a temporary list for the current page's images
                 temp_images = []
-                temp_page_string = ''
+                temp_texts = []
                 
                 for i in range(args.sentences_per_page):
                     if not text_chunks:  # If we've used all chunks, break
@@ -199,13 +200,11 @@ def generate(args):
                     img_array = np.array(img)
                     augmented = define_augmentations()(image=img_array)
                     augmented_img = Image.fromarray(augmented['image'].astype(np.uint8))
-
-                    # Check for black bars before adding to temp list
-                    if has_black_bars(augmented_img):
-                        continue
                         
-                    temp_images.append(augmented_img)
-                    temp_page_string += chunk + ' '
+                    # Only add to temp lists if image generation was successful
+                    if not has_black_bars(augmented_img):
+                        temp_images.append(augmented_img)
+                        temp_texts.append(chunk)  # Store the text
                 
                 # Only save if we have valid images
                 if temp_images:
@@ -222,14 +221,16 @@ def generate(args):
 
                     # Final check on combined image
                     if not has_black_bars(combined_image):
-                        img_filename = f'image{k}.png'  # Simplified filename
+                        # Save image first
+                        img_filename = f'image{k}.png'
                         full_img_path = os.path.join(image_dir_path, img_filename)
                         combined_image.save(full_img_path)
 
-                        # Write simplified paths to files
-                        f.write(f'{img_filename}\t{temp_page_string}\n')
+                        # Then write the labels for this image
+                        combined_text = ' '.join(temp_texts)  # Combine all texts for this image
+                        f.write(f'{img_filename}\t{combined_text}\n')
                         if args.create_csv:
-                            writer.writerow([img_filename, temp_page_string.strip()])
+                            writer.writerow([img_filename, combined_text])
 
                         k += 1
                         pbar.update(1)

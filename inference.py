@@ -265,7 +265,8 @@ if __name__ == '__main__':
             reference_text = f.read()
         metrics = util.compute_all_metrics(extracted_text, reference_text)
         print("\nMetrics against reference text:")
-        print(metrics)
+        for metric_name, value in metrics.items():
+            print(f"{metric_name}: {value:.4f}")
         print("\nGroundtruth:", reference_text)
 
     # Load and process predictions if provided
@@ -275,19 +276,18 @@ if __name__ == '__main__':
         
         metrics = util.compute_json_metrics(args.predictions_file)
         
-        all_predictions = clean_whitespaces(" ".join([pred['prediction'] for pred in predictions_data['predictions']]))
-        all_references = clean_whitespaces(" ".join([pred['reference'] for pred in predictions_data['predictions']]))
-        
-        print("\nConcatenated Predictions:")
-        print(all_predictions)
-        print("\nConcatenated References:")
-        print(all_references)
-        
         print("\nMean Metrics:")
         for metric_name, value in metrics['mean_metrics'].items():
             print(f"{metric_name}: {value:.4f}")
         
-        concat_metrics = util.compute_metrics(all_predictions, all_references)
         print("\nMetrics on Concatenated Text:")
-        for metric_name, value in concat_metrics.items():
+        for metric_name, value in metrics['concatenated_metrics'].items():
             print(f"{metric_name}: {value:.4f}")
+        
+        # Optional: Print individual metrics for detailed analysis
+        if args.verbose:
+            print("\nIndividual Metrics:")
+            for i, metric in enumerate(metrics['individual_metrics']):
+                print(f"\nPrediction {i+1}:")
+                for metric_name, value in metric.items():
+                    print(f"{metric_name}: {value:.4f}")

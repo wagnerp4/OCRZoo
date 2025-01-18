@@ -526,6 +526,29 @@ def compute_json_metrics(predictions_file):
         
         # Compute metrics for this pair
         pair_metrics = compute_all_metrics(pred_text, ref_text)
+        
+        # Add F1 score calculation
+        pred_words = set(pred_text.lower().split())
+        ref_words = set(ref_text.lower().split())
+        
+        # Calculate precision and recall
+        if len(pred_words) == 0:
+            precision = 0.0
+        else:
+            precision = len(pred_words.intersection(ref_words)) / len(pred_words)
+            
+        if len(ref_words) == 0:
+            recall = 0.0
+        else:
+            recall = len(pred_words.intersection(ref_words)) / len(ref_words)
+            
+        # Calculate F1
+        if precision + recall == 0:
+            f1 = 0.0
+        else:
+            f1 = 2 * (precision * recall) / (precision + recall)
+        
+        pair_metrics['F1'] = f1 * 100  # Convert to percentage
         all_metrics.append(pair_metrics)
     
     # Calculate mean values for each metric
@@ -535,7 +558,27 @@ def compute_json_metrics(predictions_file):
             values = [m[metric_name] for m in all_metrics]
             mean_metrics[metric_name] = sum(values) / len(values)
     
+    # Also compute metrics on concatenated text
+    all_preds = " ".join([item['prediction'].strip() for item in data['predictions']])
+    all_refs = " ".join([item['reference'].strip() for item in data['predictions']])
+    concat_metrics = compute_all_metrics(all_preds, all_refs)
+    
+    # Add F1 for concatenated text
+    pred_words = set(all_preds.lower().split())
+    ref_words = set(all_refs.lower().split())
+    if len(pred_words) > 0:
+        precision = len(pred_words.intersection(ref_words)) / len(pred_words)
+    else:
+        precision = 0.0
+    if len(ref_words) > 0:
+        recall = len(pred_words.intersection(ref_words)) / len(ref_words)
+    else:
+        recall = 0.0
+    f1 = 2 * (precision * recall) / (precision + recall) if precision + recall > 0 else 0.0
+    concat_metrics['F1'] = f1 * 100
+    
     return {
         'individual_metrics': all_metrics,
-        'mean_metrics': mean_metrics
+        'mean_metrics': mean_metrics,
+        'concatenated_metrics': concat_metrics
     }

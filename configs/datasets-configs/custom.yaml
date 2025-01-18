@@ -1,12 +1,12 @@
 # Data Parameters
-data: "data/datasets/oscar_v2_50k"  # Directory with labeled image data
+data: "data/datasets/oscar_v2_5k"  # Directory with labeled image data
 dataset: "custom"                      # Dataset type: IAM, MNIST, custom
 fraction: 1.0                       # Dataset fraction for splits
 testdata: "data/datasets/balcesu_test" # Optional separate test data directory
 test_frac: 1.0                        # Test data fraction if testdata used
 
 # Model Parameters
-model: "microsoft/trocr-large-handwritten"  # Model identifier
+model: "microsoft/trocr-base-printed"  # Model identifier
 # checkpoint: "data/output/oscar_v1.12_5k/trocr-large-handwritten/e17_lr2e-05_b1_fr0.1_tfr1.0_balcesu_test_ckpt_ft/trocr-large-handwritten-best-char_acc.pt"
 # tokenizer: "dumitrescustefan/bert-base-romanian-cased-v1" # Overwrite tokenizer for the language
 special_chars:                              # Special characters to add to tokenizer

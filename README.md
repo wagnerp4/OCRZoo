@@ -122,7 +122,7 @@ python inference.py --image_path path/to/image.jpg \
                    --draw # Draw bounding boxes on the image
 
 # One-line string:
-python inference.py --image_path data\inference\Balcescu.png --checkpoint_path data\output\ocr_dataset\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt --predictions_file data\output\ocr_dataset\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt
+python inference.py --image_path data\inference\Balcescu.png --checkpoint_path data\output\oscar_v2_50k\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt --predictions_file data\output\sroie\SROIE2019\trocr-base-printed\e10_lr1e-06_b8_fr1.0_tfr1.0_1\predictions\test_preds_e2.json
 ```
 
 ## 📊 Benchmarks
@@ -134,10 +134,12 @@ The TrOCR framework has been evaluated on multiple datasets, showing strong perf
 | Dataset | Model | WER (%) | CER (%) | Char Acc (%) | Test Loss |
 |---------|--------|----------|----------|--------------|-----------|
 | IAM Words | TrOCR-large | 12.33 | 5.32 | 92.61 | 0.0059 |
+| SROIE | TrOCR-base-printed | 4.90 | 0.79 | 97.90 | 0.0030 |
 
 ### Dataset Details
 - **IAM Words**: Standard benchmark for English handwritten text recognition
 - **OSCAR**: Custom 5k sample dataset with mixed printed/handwritten text
+- **SROIE**: Receipt OCR dataset with printed text, focusing on retail receipts and invoices
 
 ### Key Observations
 - Strong performance on standard handwriting benchmarks (IAM)

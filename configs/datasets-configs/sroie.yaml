@@ -12,7 +12,7 @@ special_chars: ["£", "$", "€", "%", "&", "@", "#", "¥", ":", "/", "-", "_", 
 # Training Configuration
 epochs: 10
 batchsize: 8
-lr: 2e-5
+lr: 1e-6
 lr_patience: 2
 lr_factor: 0.5
 seed: 42
@@ -23,8 +23,8 @@ num_samples: 10
 # Output Configuration
 output: "data/output/sroie"
 timestamp: true
-save_predictions: true
+save_predictions: trueolok
 suffix: ""
 
 # Augmentation
-use_augmentation: true 
+use_augmentation: false 

@@ -1,23 +1,18 @@
 import os
 import argparse
 import json
-from datetime import datetime
 import torch
 from torch.utils.data import DataLoader
 from torch.optim.lr_scheduler import ReduceLROnPlateau
 from torch.optim import AdamW
 from tqdm import tqdm
 from transformers import logging
-logging.set_verbosity_error()
 from collections import defaultdict
-missing_tokens_freq = defaultdict(int)
-
 from util import (
     plot_metric, set_seed, load_config, 
     setup_directories, save_checkpoint,
     create_logger, update_tokenizer,
     load_checkpoint, compute_metrics,
-    custom_decode,
 )
 from models import (
     get_processor_and_model, train_step,
@@ -26,6 +21,9 @@ from models import (
 from dataset import (
     init_dataset,
 )
+
+logging.set_verbosity_error()
+missing_tokens_freq = defaultdict(int)
 
 def parse_args():
     """Implements CLI and config file system"""

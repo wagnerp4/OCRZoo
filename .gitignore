@@ -4,7 +4,11 @@ data/datasets/*
 !data/datasets/.gitkeep
 # !data/datasets/balcescu_test.gitkeep
 
-.github/
+#.github/
+
+.github/TODO.md
+
+.ruff_cache/
 
 # data/configs/*
 # !data/configs/config.yaml.gitkeep

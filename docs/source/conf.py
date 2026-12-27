@@ -1,28 +1,33 @@
-# Configuration file for the Sphinx documentation builder.
-#
-# For the full list of built-in configuration values, see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
+import os
+import sys
 
-# -- Project information -----------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
+sys.path.insert(0, os.path.abspath(".."))
 
-project = 'oocr'
-copyright = '2025, Philipp Wagner'
-author = 'Philipp Wagner'
-release = '0.1.0'
+# Project information
+project = "OOCR"
+copyright = "2024, Philipp Wagner"
+author = "Philipp Wagner"
+release = "0.1.0"
 
-# -- General configuration ---------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
+# Extensions
+extensions = [
+    "sphinx.ext.autodoc",  # API documentation
+    "sphinx.ext.napoleon",  # Support for Google/NumPy docstrings
+    "sphinx.ext.viewcode",  # Add links to source code
+    "sphinx.ext.githubpages",  # GitHub pages support
+    "sphinx.ext.intersphinx",  # Link to other projects' documentation
+]
 
-extensions = []
+# Theme settings
+html_theme = "alabaster"  # Use Read the Docs theme
+html_static_path = ["_static"]
 
-templates_path = ['_templates']
-exclude_patterns = []
+# Napoleon settings
+napoleon_google_docstring = True
+napoleon_numpy_docstring = True
+napoleon_include_init_with_doc = True
+napoleon_include_private_with_doc = False
 
-
-
-# -- Options for HTML output -------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
-
-html_theme = 'alabaster'
-html_static_path = ['_static']
+# Autodoc settings
+autodoc_member_order = "bysource"
+autodoc_typehints = "description"

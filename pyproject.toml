@@ -9,9 +9,9 @@ license = "MIT"
 dependencies = [
     # Core dependencies
     "albumentations>=1.3.1",
-    "torch>=2.5.1",
-    "torchaudio>=2.5.1",
-    "torchvision>=0.20.1",
+    "torch>=2.7.1",  # 2.5 crashes in conv backward on MPS
+    "torchaudio>=2.7.1",
+    "torchvision>=0.22.1",
     "pytorch-lightning>=2.5.0",
     "transformers>=4.47.0",
     

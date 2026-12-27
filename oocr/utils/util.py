@@ -301,6 +301,21 @@ def plot_metric(
     plt.close()
 
 
+def get_device() -> torch.device:
+    """Pick the best available device: CUDA, then Apple MPS, then CPU.
+
+    Set OOCR_DEVICE (e.g. "cpu", "mps", "cuda:1") to override.
+    """
+    override = os.environ.get("OOCR_DEVICE")
+    if override:
+        return torch.device(override)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
 def set_seed(seed: int):
     random.seed(seed)
     np.random.seed(seed)

@@ -18,6 +18,7 @@ from oocr.utils.util import (
     update_tokenizer,
     load_checkpoint,
     compute_metrics,
+    get_device,
 )
 from oocr.models.models import (
     get_processor_and_model,
@@ -169,11 +170,12 @@ def train(args):
             And other parameters from parse_args()
     """
     set_seed(args.seed)
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
 
     # Setup directories and logging
     model_name, output_dir, predictions_dir = setup_directories(args)
     logger = create_logger(output_dir)
+    logger.info(f"Using device: {device}")
 
     # Initialize model and data processing
     processor, model = get_processor_and_model(args, logger)

@@ -11,5 +11,6 @@ def sample_image(test_data_dir):
 
 @pytest.fixture
 def device():
-    import torch
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    from oocr.utils.util import get_device
+
+    return get_device()

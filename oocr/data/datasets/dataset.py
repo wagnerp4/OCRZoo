@@ -214,15 +214,26 @@ class MNISTDataset(Dataset):
     https://pytorch.org/vision/0.20/generated/torchvision.datasets.MNIST.html
     """
 
+    # Read on the class by setup_directories(), so it must be a class attribute.
+    downloadable = True
+
     def __init__(
-        self, root_dir, processor, df=None, max_target_length=128, downloadable=True
+        self,
+        root_dir,
+        processor,
+        df=None,
+        max_target_length=128,
+        split="train",
+        use_augmentation=False,
     ):
         from torchvision.datasets import MNIST
 
         self.processor = processor
         self.max_target_length = max_target_length
         self.df = df
-        self.downloadable = downloadable
+        self.augment = (
+            get_train_augmentations() if split == "train" and use_augmentation else None
+        )
 
         # Define transforms to convert to RGB (MNIST is grayscale)
         self.transform = transforms.Compose(
@@ -249,6 +260,8 @@ class MNISTDataset(Dataset):
 
         # Convert to RGB and preprocess
         image = self.transform(image)
+        if self.augment:
+            image = Image.fromarray(self.augment(image=np.array(image))["image"])
         pixel_values = self.processor(image, return_tensors="pt").pixel_values
 
         # Tokenize label
@@ -293,13 +306,25 @@ class MNISTDataset(Dataset):
 
         datasets = {
             "train": MNISTDataset(
-                datapath, processor, df=train_df, use_augmentation=args.use_augmentation
+                datapath,
+                processor,
+                df=train_df,
+                split="train",
+                use_augmentation=args.use_augmentation,
             ),
             "eval": MNISTDataset(
-                datapath, processor, df=eval_df, use_augmentation=args.use_augmentation
+                datapath,
+                processor,
+                df=eval_df,
+                split="eval",
+                use_augmentation=args.use_augmentation,
             ),
             "test": MNISTDataset(
-                datapath, processor, df=test_df, use_augmentation=args.use_augmentation
+                datapath,
+                processor,
+                df=test_df,
+                split="test",
+                use_augmentation=args.use_augmentation,
             ),
         }
 

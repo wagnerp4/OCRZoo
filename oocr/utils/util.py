@@ -455,7 +455,7 @@ def load_checkpoint(checkpoint_path, model, optimizer, scheduler, device, logger
 def setup_directories(args):
     """Set up directory structure for training outputs"""
     if args.data is None:
-        dataset_class = get_dataset(args.dataset)
+        dataset_class = get_dataset(args)
         if (
             dataset_class
             and hasattr(dataset_class, "downloadable")

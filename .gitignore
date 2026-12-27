@@ -147,3 +147,9 @@ gemfile.lock
 
 # Ignore by default
 *~
+
+# Test coverage and Sphinx output
+.coverage
+coverage.xml
+.pytest_cache/
+docs/build/

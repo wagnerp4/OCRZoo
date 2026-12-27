@@ -8,14 +8,14 @@ Installation
 
 .. code-block:: bash
 
-   git clone https://github.com/[username]/oocr.git
-   cd oocr
+   git clone https://github.com/wagnerp4/OOCR.git
+   cd OOCR
 
 2. Install dependencies:
 
 .. code-block:: bash
 
-   pip install -r requirements.txt
+   pip install .
 
 Basic Usage
 ----------
@@ -27,7 +27,7 @@ Train a model using the default configuration:
 
 .. code-block:: bash
 
-   python train.py --config configs/datasets-configs/sroie.yaml
+   python -m oocr.cli.training --config configs/datasets-configs/sroie.yaml
 
 Inference
 ^^^^^^^^
@@ -36,7 +36,7 @@ Run inference on an image:
 
 .. code-block:: bash
 
-   python inference.py --image_path path/to/image.jpg --model_path path/to/model
+   python -m oocr.cli.inference --image_path path/to/image.jpg --model_path path/to/model
 
 Configuration
 ------------

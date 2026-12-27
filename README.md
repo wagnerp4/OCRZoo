@@ -6,12 +6,12 @@
 
 # Open Optical Character Recognition (OOCR)
 
-[![Documentation](https://img.shields.io/github/actions/workflow/status/heoj1n/oocr/docs.yml?label=docs&color=22863a)](https://heoj1n.github.io/oocr/)
+[![Documentation](https://img.shields.io/github/actions/workflow/status/wagnerp4/OOCR/docs.yml?label=docs&color=22863a)](https://wagnerp4.github.io/OOCR/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-22863a?logo=python&logoColor=ffffff)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/github/license/heoj1n/oocr?color=22863a)](https://github.com/heoj1n/oocr/blob/main/LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/heoj1n/oocr?color=22863a)](https://github.com/heoj1n/oocr/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/heoj1n/oocr?color=22863a)](https://github.com/heoj1n/oocr/network/members)
-[![GitHub Contributors](https://img.shields.io/github/contributors/heoj1n/oocr?color=22863a)](https://github.com/heoj1n/oocr/graphs/contributors)
+[![License](https://img.shields.io/github/license/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/blob/main/LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/network/members)
+[![GitHub Contributors](https://img.shields.io/github/contributors/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/graphs/contributors)
 
 **A Framework for Training Machine Learning Models for Character Recognition**
 
@@ -59,13 +59,20 @@ ruff format  # Format all files in the current directory.
 
 # Run tests
 pytest # all tests
-pytest --cov=oocr/oocr # coverage
+pytest --cov=oocr # coverage
 pytest tests/unit/test_models/test_trocr.py # specific test
 ```
 
+# Devices
+
+Training and inference pick the best available device: CUDA, then Apple
+Silicon (MPS), then CPU. Set `OOCR_DEVICE` to override, e.g.
+`OOCR_DEVICE=cpu python -m oocr.cli.training ...`. On MPS, ops that PyTorch
+has not implemented there fall back to the CPU automatically.
+
 # Supported Datasets
 1. **IAM Words Dataset** - [Download Link](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
-2. **Synthetic Dataset** - Romanian examples at [Download Link](https://drive.google.com/drive/folders/1ErvjszLBqVIrO7wnsVUc6zWv5CtPmgF_?usp=sharing) or create your own using the `generator.py` script. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure.
+2. **Synthetic Dataset** - Romanian examples at [Download Link](https://drive.google.com/drive/folders/1ErvjszLBqVIrO7wnsVUc6zWv5CtPmgF_?usp=sharing) or create your own using `oocr/generation/generator.py`. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure.
 3. **MNIST Dataset** - (Auto-downloads)
 4. **SROIE Dataset** - (Auto-downloads with kaggle credentials) [Download Link](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
 
@@ -100,23 +107,23 @@ pip install kaggle
 
 ```sh
 # Basic training
-python train.py --data data/datasets/ocr_dataset --epochs 5
+python -m oocr.cli.training --data data/datasets/ocr_dataset --epochs 5
 
 # Different datasets
-python train.py --data data/datasets/iam_words --epochs 5 --dataset IAM
-python train.py --epochs 5 --dataset MNIST --fraction 0.01  # Auto-downloads
+python -m oocr.cli.training --data data/datasets/iam_words --epochs 5 --dataset IAM
+python -m oocr.cli.training --epochs 5 --dataset MNIST --fraction 0.01  # Auto-downloads
 
 # Alternative models
-python train.py --data data/datasets/ocr_dataset --model naver-clova-ix/donut-base --batchsize 1
-python train.py --data data/datasets/ocr_dataset --model facebook/nougat-base --batchsize 4
+python -m oocr.cli.training --data data/datasets/ocr_dataset --model naver-clova-ix/donut-base --batchsize 1
+python -m oocr.cli.training --data data/datasets/ocr_dataset --model facebook/nougat-base --batchsize 4
 
 # Resume from checkpoint
-python train.py --data data/datasets/ocr_dataset \
+python -m oocr.cli.training --data data/datasets/ocr_dataset \
                 --checkpoint data/output/ocr_dataset/trocr-large-handwritten/e20_lr1e-06_b4_1222/best_checkpoint.pt \
                 --epochs 20
 
 # Use config file
-python train.py --config data/configs/ocr_config.yaml
+python -m oocr.cli.training --config configs/datasets-configs/custom.yaml
 ```
 
 ### Training Arguments
@@ -140,13 +147,13 @@ python train.py --config data/configs/ocr_config.yaml
 
 ```bash
 # Basic usage with just an image
-python inference.py --image_path path/to/image.jpg
+python -m oocr.cli.inference --image_path path/to/image.jpg
 
 # Using a specific model and checkpoint
-python inference.py --image_path path/to/image.jpg --model_path path/to/model --checkpoint_path path/to/checkpoint.pt
+python -m oocr.cli.inference --image_path path/to/image.jpg --model_path path/to/model --checkpoint_path path/to/checkpoint.pt
 
 # Using all options
-python inference.py --image_path path/to/image.jpg \
+python -m oocr.cli.inference --image_path path/to/image.jpg \
                    --model_path custom/model/path \
                    --checkpoint_path custom/checkpoint.pt \
                    --reference_text_path custom/reference.txt \
@@ -154,7 +161,7 @@ python inference.py --image_path path/to/image.jpg \
                    --draw # Draw bounding boxes on the image
 
 # One-line string:
-python inference.py --image_path data\inference\Balcescu.png --checkpoint_path data\output\oscar_v2_50k\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt --predictions_file data\output\sroie\SROIE2019\trocr-base-printed\e10_lr1e-06_b8_fr1.0_tfr1.0_1\predictions\test_preds_e2.json
+python -m oocr.cli.inference --image_path data\inference\Balcescu.png --checkpoint_path data\output\oscar_v2_50k\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt --predictions_file data\output\sroie\SROIE2019\trocr-base-printed\e10_lr1e-06_b8_fr1.0_tfr1.0_1\predictions\test_preds_e2.json
 ```
 
 # 📊 Benchmarks
@@ -182,11 +189,11 @@ The TrOCR framework has been evaluated on multiple datasets, showing strong perf
 
 # Data Generation
 
-The `generator.py` script creates synthetic OCR training data. It requires a text dataset (.txt file) and a set of fonts and backgrounds. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure. You may run into some issues setting it up, because the trdg package does not receive support anymore. But once set up the integrated generator has better augmentation than the generator offered here.
+`oocr/generation/generator.py` creates synthetic OCR training data. It requires a text dataset (.txt file) and a set of fonts and backgrounds. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure. You may run into some issues setting it up, because the trdg package does not receive support anymore. But once set up the integrated generator has better augmentation than the generator offered here.
 
 You can download two romanian language datasets (wiki-dump and OSCAR dataset) using this script:
 ```sh
-python data/generation/download_text_dataset.py
+python data/generation/data/download_text_dataset.py
 ```
 
 Next, consider the following input structure:
@@ -205,7 +212,7 @@ generation/
 
 Run this command in your environment to generate synthetic dataset:
 ```sh
-python generator.py data/generation/data/input/text-dataset.txt data/generation/data/output/ocr_dataset --image_count 50 --sentences_per_page 1 --max_length 100 --characters "ăâîșțĂÂÎȘȚ"
+python -m oocr.generation.generator data/generation/data/input/text-dataset.txt data/generation/data/output/ocr_dataset --image_count 50 --sentences_per_page 1 --max_length 100 --characters "ăâîșțĂÂÎȘȚ"
 ```
 We get a new directoru in under *generation/data/output*:
 ```sh

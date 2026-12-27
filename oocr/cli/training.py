@@ -137,8 +137,7 @@ def parse_args():
     # Add augmentation flag
     p.add_argument(
         "--use_augmentation",
-        type=bool,
-        default=False,
+        action="store_true",
         help="Whether to use data augmentation during training",
     )
 

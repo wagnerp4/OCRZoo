@@ -237,15 +237,11 @@ if __name__ == "__main__":
     if args.model_path is None and args.checkpoint_path is None:
         raise ValueError("No Hugging Face model or checkpoint provided.")
 
-    if os.path.isdir(args.model_path):
-        # Load processor and model from Hugging Face directory
+    if args.checkpoint_path is None:
+        # Hugging Face model ID or local model directory
         processor = TrOCRProcessor.from_pretrained(args.model_path)
         model = VisionEncoderDecoderModel.from_pretrained(args.model_path).to(device)
-    elif (
-        args.checkpoint_path
-        and os.path.isfile(args.checkpoint_path)
-        and args.checkpoint_path.endswith(".pt")
-    ):
+    elif os.path.isfile(args.checkpoint_path) and args.checkpoint_path.endswith(".pt"):
         # Load a default Hugging Face model and update it with the checkpoint
         print(f"Loading .pt model {args.model_path} and updating with checkpoint...")
         processor = TrOCRProcessor.from_pretrained(args.model_path)  # Default model
@@ -292,9 +288,7 @@ if __name__ == "__main__":
         # Load the updated state_dict
         model.load_state_dict(checkpoint_state_dict)
     else:
-        print(
-            "Invalid path provided. It must be either a Hugging Face model directory or a .pt checkpoint file."
-        )
+        print(f"Checkpoint {args.checkpoint_path} is not an existing .pt file.")
         sys.exit(1)
 
     # Inference

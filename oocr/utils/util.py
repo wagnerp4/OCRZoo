@@ -533,6 +533,7 @@ def create_logger(output_dir):
 
 def update_tokenizer(processor, model, special_chars, logger):
     """Updates the tokenizer with special characters and verifies the mappings."""
+    special_chars = special_chars or []
 
     # Check which special characters need to be added
     existing_tokens = set(processor.tokenizer.get_vocab().keys())

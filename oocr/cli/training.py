@@ -19,7 +19,7 @@ from oocr.utils.util import (
     load_checkpoint,
     compute_metrics,
 )
-from models import (
+from oocr.models.models import (
     get_processor_and_model,
     train_step,
     generate_step,

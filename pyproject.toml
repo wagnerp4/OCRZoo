@@ -81,7 +81,7 @@ check_untyped_defs = true
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = [
-    "--cov=oocr/oocr",
+    "--cov=oocr",
     "--cov-report=term-missing",
     "--cov-report=xml",
     "--verbose"

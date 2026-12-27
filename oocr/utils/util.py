@@ -8,7 +8,6 @@ import random
 import numpy as np
 import torch
 from oocr.data.datasets.dataset import get_dataset
-import oocr.utils.util as util
 import time
 import logging
 from logging import FileHandler, StreamHandler, Formatter
@@ -467,7 +466,7 @@ def setup_directories(args):
         total_epochs = checkpoint["epoch"] + args.epochs
     dir_components = {
         "epochs": f"e{total_epochs}",
-        "lr": f"lr{util.format_lr(args.lr)}",
+        "lr": f"lr{format_lr(args.lr)}",
         "batch": f"b{args.batchsize}",
         "fraction": f"fr{args.fraction}",
         "test_frac": f"tfr{args.test_frac}",
@@ -493,7 +492,7 @@ def setup_directories(args):
             ],
         )
     )
-    output_dir = util.create_unique_directory(nested_output_dir, output_dir_name)
+    output_dir = create_unique_directory(nested_output_dir, output_dir_name)
     os.makedirs(output_dir, exist_ok=True)
     predictions_dir = os.path.join(output_dir, "predictions")
     os.makedirs(predictions_dir, exist_ok=True)

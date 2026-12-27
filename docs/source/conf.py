@@ -1,7 +1,8 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.abspath(".."))
+# Repo root, so autodoc can import the oocr package (and data/ for the generator).
+sys.path.insert(0, os.path.abspath("../.."))
 
 # Project information
 project = "OOCR"
@@ -20,7 +21,6 @@ extensions = [
 
 # Theme settings
 html_theme = "alabaster"  # Use Read the Docs theme
-html_static_path = ["_static"]
 
 # Napoleon settings
 napoleon_google_docstring = True
@@ -29,5 +29,25 @@ napoleon_include_init_with_doc = True
 napoleon_include_private_with_doc = False
 
 # Autodoc settings
+# The docs workflow installs only Sphinx, so mock the heavy runtime
+# dependencies; autodoc only needs the modules to import.
+autodoc_mock_imports = [
+    "albumentations",
+    "cv2",
+    "easyocr",
+    "evaluate",
+    "fontTools",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "pdfplumber",
+    "PIL",
+    "sklearn",
+    "torch",
+    "torchvision",
+    "tqdm",
+    "transformers",
+    "yaml",
+]
 autodoc_member_order = "bysource"
 autodoc_typehints = "description"

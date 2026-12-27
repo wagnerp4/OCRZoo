@@ -1,8 +1,8 @@
-Datasets Package
-===============
+Datasets
+========
 
-Datasets (dataset.py)
----------------------
+Dataset classes, splits and augmentations (``oocr/data/datasets/dataset.py``).
+
 .. automodule:: oocr.data.datasets.dataset
    :members:
    :undoc-members:

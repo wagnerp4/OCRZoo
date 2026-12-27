@@ -350,19 +350,20 @@ class SROIEDataset(Dataset):
     SROIE (Scanned Receipt OCR and Information Extraction) Dataset
     https://www.kaggle.com/datasets/urbikn/sroie-datasetv2/data
     Data: ICDAR 2019 Competition Dataset
-    ---------------------
-    dataroot
-    ├── train
-    │   ├── box/
-    │   │   └── *.txt (bounding box coordinates and text)
-    │   └── img/
-    │       └── *.jpg (receipt images)
-    └── test
-        ├── box/
-        │   └── *.txt
-        └── img/
-            └── *.jpg
-    ---------------------
+
+    Directory layout::
+
+        dataroot
+        ├── train
+        │   ├── box/
+        │   │   └── *.txt (bounding box coordinates and text)
+        │   └── img/
+        │       └── *.jpg (receipt images)
+        └── test
+            ├── box/
+            │   └── *.txt
+            └── img/
+                └── *.jpg
     """
 
     def __init__(
@@ -744,15 +745,18 @@ class SimpleDataset(Dataset):
     """
     Synthetic dataset generated with generator.py script
     Data (romanian language):
-    https://drive.google.com/drive/folders/1ErvjszLBqVIrO7wnsVUc6zWv5CtPmgF_?usp=drive_link
-    ---------------------
-    dataroot
-    | images
-    |  | image0.png
-    |  | image1.png
-    | labels.txt
-    ---------------------
-    labels.txt contains:
+    ``https://drive.google.com/drive/folders/1ErvjszLBqVIrO7wnsVUc6zWv5CtPmgF_?usp=drive_link``
+
+    Directory layout::
+
+        dataroot
+        | images
+        |  | image0.png
+        |  | image1.png
+        | labels.txt
+
+    labels.txt contains::
+
         'image0.png'\t'<text label>'
         'image1.png'\t'<text label>'
         ...

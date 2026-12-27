@@ -12,26 +12,18 @@ permissions:
   id-token: write
 
 jobs:
-  docs:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
     - uses: actions/checkout@v4
     - name: Set up Python
       uses: actions/setup-python@v5
       with:
         python-version: '3.10'
-    - name: Install uv
-      run: |
-        pip install uv
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install sphinx sphinx-rtd-theme sphinx-autodoc-typehints
-    - name: Setup Pages
-      uses: actions/configure-pages@v4
     - name: Build docs
       run: |
         cd docs
@@ -41,6 +33,16 @@ jobs:
       uses: actions/upload-pages-artifact@v3
       with:
         path: docs/build/html
+
+  # Pull requests only build; the github-pages environment accepts main only.
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
     - name: Deploy to GitHub Pages
       id: deployment
       uses: actions/deploy-pages@v4

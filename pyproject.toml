@@ -13,7 +13,7 @@ dependencies = [
     "torchaudio>=2.7.1",
     "torchvision>=0.22.1",
     "pytorch-lightning>=2.5.0",
-    "transformers>=4.47.0",
+    "transformers>=4.47.0,<5",  # 5.x changed tokenizer loading
     
     # OCR & Document Processing
     "donut-python>=1.0.9",
@@ -41,6 +41,7 @@ dependencies = [
     "nltk>=3.9.1",
     "python-bidi>=0.6.3",
     "sentencepiece>=0.2.0",
+    "protobuf>=5.29.2",  # needed to convert the TrOCR small tokenizer
     "tokenizers>=0.21.0",
     "jiwer>=3.0.5",  # Word Error Rate calculation
     

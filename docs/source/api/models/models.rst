@@ -1,30 +1,10 @@
-Models Package
-=============
+Models
+======
 
-Base Model (base.py)
--------------------
-.. automodule:: oocr.models.base
-   :members:
-   :undoc-members:
-   :show-inheritance:
+Model and processor loading, training and generation steps
+(``oocr/models/models.py``).
 
-TrOCR Model (trocr.py)
-----------------------
-.. automodule:: oocr.models.trocr
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Donut Model (donut.py)
-----------------------
-.. automodule:: oocr.models.donut
-   :members:
-   :undoc-members:
-   :show-inheritance:
-
-Nougat Model (nougat.py)
-------------------------
-.. automodule:: oocr.models.nougat
+.. automodule:: oocr.models.models
    :members:
    :undoc-members:
    :show-inheritance:

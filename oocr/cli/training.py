@@ -47,6 +47,7 @@ def parse_args():
             - epochs (int): Number of training epochs
             - batchsize (int): Training batch size
             - lr (float): Learning rate
+
             And many other training, data, and output parameters
     """
     p = argparse.ArgumentParser("TrOCR Training")

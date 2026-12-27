@@ -1,8 +1,8 @@
 Quickstart Guide
-===============
+================
 
 Installation
------------
+------------
 
 1. Clone the repository:
 
@@ -18,7 +18,7 @@ Installation
    pip install .
 
 Basic Usage
-----------
+-----------
 
 Training
 ^^^^^^^^
@@ -30,7 +30,7 @@ Train a model using the default configuration:
    python -m oocr.cli.training --config configs/datasets-configs/sroie.yaml
 
 Inference
-^^^^^^^^
+^^^^^^^^^
 
 Run inference on an image:
 
@@ -39,7 +39,7 @@ Run inference on an image:
    python -m oocr.cli.inference --image_path path/to/image.jpg --model_path path/to/model
 
 Configuration
-------------
+-------------
 
 The project uses YAML configuration files located in ``configs/``. Example configuration:
 

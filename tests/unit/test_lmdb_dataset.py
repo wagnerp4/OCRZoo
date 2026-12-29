@@ -3,7 +3,7 @@ import io
 import pytest
 from PIL import Image
 
-from oocr.data.datasets.lmdb_dataset import ImageListDataset, LmdbTextDataset, openocr_label
+from ocrzoo.data.datasets.lmdb_dataset import ImageListDataset, LmdbTextDataset, openocr_label
 
 lmdb = pytest.importorskip("lmdb")
 

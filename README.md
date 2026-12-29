@@ -4,14 +4,14 @@
 
 <div align="center">
 
-# Open Optical Character Recognition (OOCR)
+# OCRZoo
 
-[![Documentation](https://img.shields.io/github/actions/workflow/status/wagnerp4/OOCR/docs.yml?label=docs&color=22863a)](https://wagnerp4.github.io/OOCR/)
+[![Documentation](https://img.shields.io/github/actions/workflow/status/wagnerp4/OCRZoo/docs.yml?label=docs&color=22863a)](https://wagnerp4.github.io/OCRZoo/)
 [![Python](https://img.shields.io/badge/python-3.10%2B-22863a?logo=python&logoColor=ffffff)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/github/license/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/blob/main/LICENSE)
-[![GitHub Stars](https://img.shields.io/github/stars/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/stargazers)
-[![GitHub Forks](https://img.shields.io/github/forks/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/network/members)
-[![GitHub Contributors](https://img.shields.io/github/contributors/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/graphs/contributors)
+[![License](https://img.shields.io/github/license/wagnerp4/OCRZoo?color=22863a)](https://github.com/wagnerp4/OCRZoo/blob/main/LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/wagnerp4/OCRZoo?color=22863a)](https://github.com/wagnerp4/OCRZoo/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/wagnerp4/OCRZoo?color=22863a)](https://github.com/wagnerp4/OCRZoo/network/members)
+[![GitHub Contributors](https://img.shields.io/github/contributors/wagnerp4/OCRZoo?color=22863a)](https://github.com/wagnerp4/OCRZoo/graphs/contributors)
 
 **Training and benchmarking OCR models of every family on text datasets**
 
@@ -21,9 +21,9 @@
 
 ### Scene-text recognition: SVTRv2-T reproduced
 
-Word accuracy (%) after the standard 36-character normalisation (lowercase, letters and digits only); suite scores are arithmetic means. "Paper" is SVTRv2 Table 3 [1]. OOCR evaluates the released checkpoint with its own data loaders and metrics (`python -m oocr.cli.eval_str`), CTC head only, on an Apple M-series CPU (PyTorch 2.16).
+Word accuracy (%) after the standard 36-character normalisation (lowercase, letters and digits only); suite scores are arithmetic means. "Paper" is SVTRv2 Table 3 [1]. OCRZoo evaluates the released checkpoint with its own data loaders and metrics (`python -m ocrzoo.cli.eval_str`), CTC head only, on an Apple M-series CPU (PyTorch 2.16).
 
-| Suite | Set | n | OOCR | Paper |
+| Suite | Set | n | OCRZoo | Paper |
 | --- | --- | ---: | ---: | ---: |
 | Common | IIIT5K | 3,000 | 98.70 | 98.6 |
 | | SVT | 647 | 96.60 | 96.6 |
@@ -67,7 +67,7 @@ Model: 5.13 M parameters, 17.8 ms per image at batch size 1 (CPU).
 | Union14M-Benchmark [2], OST [10], WordArt [11], LTB [12] | STR test | same |
 | IAM [13], RIMES [14], NorHand | HTR lines | [Teklia](https://huggingface.co/Teklia) mirrors |
 | IAM words, SROIE [15] | TrOCR fine-tuning | Kaggle |
-| Romanian synthetic lines | fine-tuning and evaluation | `oocr/generation/generator.py` |
+| Romanian synthetic lines | fine-tuning and evaluation | `ocrzoo/generation/generator.py` |
 
 Test labels follow the OpenOCR protocol: whitespace removed, ASCII-folded, at most 25 characters (except LTB), 94-character set. Each dataset keeps its original licence.
 
@@ -75,9 +75,9 @@ Test labels follow the OpenOCR protocol: whitespace removed, ASCII-folded, at mo
 
 | Model | Type | Weights | Used via |
 | --- | --- | --- | --- |
-| SVTRv2-T [1] | CNN + attention encoder, CTC head (SMTR [12] guidance decoder used in training) | [OpenOCR](https://github.com/Topdu/OpenOCR) [3] | `oocr.models.openocr_adapter` |
-| TrOCR [16] | ViT encoder, autoregressive transformer decoder | Hugging Face `microsoft/trocr-*` | `oocr.cli.training`, `oocr.cli.inference` |
-| Donut [17], Nougat [18] | OCR-free document transformers | Hugging Face | `oocr.models.models` |
+| SVTRv2-T [1] | CNN + attention encoder, CTC head (SMTR [12] guidance decoder used in training) | [OpenOCR](https://github.com/Topdu/OpenOCR) [3] | `ocrzoo.models.openocr_adapter` |
+| TrOCR [16] | ViT encoder, autoregressive transformer decoder | Hugging Face `microsoft/trocr-*` | `ocrzoo.cli.training`, `ocrzoo.cli.inference` |
+| Donut [17], Nougat [18] | OCR-free document transformers | Hugging Face | `ocrzoo.models.models` |
 
 ## References
 

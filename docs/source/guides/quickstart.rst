@@ -8,8 +8,8 @@ Installation
 
 .. code-block:: bash
 
-   git clone https://github.com/wagnerp4/OOCR.git
-   cd OOCR
+   git clone https://github.com/wagnerp4/OCRZoo.git
+   cd OCRZoo
 
 2. Install dependencies:
 
@@ -27,7 +27,7 @@ Train a model using the default configuration:
 
 .. code-block:: bash
 
-   python -m oocr.cli.training --config configs/datasets-configs/sroie.yaml
+   python -m ocrzoo.cli.training --config configs/datasets-configs/sroie.yaml
 
 Inference
 ^^^^^^^^^
@@ -36,7 +36,7 @@ Run inference on an image:
 
 .. code-block:: bash
 
-   python -m oocr.cli.inference --image_path path/to/image.jpg --model_path path/to/model
+   python -m ocrzoo.cli.inference --image_path path/to/image.jpg --model_path path/to/model
 
 Configuration
 -------------

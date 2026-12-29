@@ -2,9 +2,9 @@ Utilities
 =========
 
 Device selection, seeding, metrics, checkpoints, tokenizer and output
-directories (``oocr/utils/util.py``).
+directories (``ocrzoo/utils/util.py``).
 
-.. automodule:: oocr.utils.util
+.. automodule:: ocrzoo.utils.util
    :members:
    :undoc-members:
    :show-inheritance:

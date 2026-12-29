@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 import pdfplumber
 import easyocr
 import warnings
-import oocr.utils.util as util
+import ocrzoo.utils.util as util
 import argparse
 import json
 

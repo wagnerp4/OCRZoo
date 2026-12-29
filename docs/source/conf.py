@@ -1,11 +1,11 @@
 import os
 import sys
 
-# Repo root, so autodoc can import the oocr package (and data/ for the generator).
+# Repo root, so autodoc can import the ocrzoo package (and data/ for the generator).
 sys.path.insert(0, os.path.abspath("../.."))
 
 # Project information
-project = "OOCR"
+project = "OCRZoo"
 copyright = "2024, Philipp Wagner"
 author = "Philipp Wagner"
 release = "0.1.0"

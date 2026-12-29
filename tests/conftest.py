@@ -11,6 +11,6 @@ def sample_image(test_data_dir):
 
 @pytest.fixture
 def device():
-    from oocr.utils.util import get_device
+    from ocrzoo.utils.util import get_device
 
     return get_device()

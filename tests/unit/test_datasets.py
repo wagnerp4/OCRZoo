@@ -3,7 +3,7 @@ from argparse import Namespace
 
 import pytest
 
-from oocr.data.datasets.dataset import MNISTDataset, get_dataset
+from ocrzoo.data.datasets.dataset import MNISTDataset, get_dataset
 
 
 def test_get_dataset_takes_args():

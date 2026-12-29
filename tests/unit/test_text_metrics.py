@@ -1,6 +1,6 @@
 import pytest
 
-from oocr.metrics.text_metrics import cer, mean_ned, normalize_str36, wer, word_accuracy
+from ocrzoo.metrics.text_metrics import cer, mean_ned, normalize_str36, wer, word_accuracy
 
 
 def test_str_metrics():

@@ -1,4 +1,4 @@
-"""OOCR: open-source OCR training toolkit."""
+"""OCRZoo: open-source OCR training toolkit."""
 
 import os
 

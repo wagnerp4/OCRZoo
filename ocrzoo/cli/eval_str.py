@@ -2,7 +2,7 @@
 
 Example (SVTRv2-T, OpenOCR checkpoint)::
 
-    python -m oocr.cli.eval_str --data-root ~/data/ocr/OpenOCR-Data \\
+    python -m ocrzoo.cli.eval_str --data-root ~/data/ocr/OpenOCR-Data \\
         --config ~/data/ocr/checkpoints/svtrv2_tiny/config.yml \\
         --checkpoint ~/data/ocr/checkpoints/svtrv2_tiny/best.pth \\
         --openocr-root path/to/OpenOCR --suites common u14m ost --out outputs/eval/svtrv2_t.json
@@ -21,9 +21,9 @@ from pathlib import Path
 
 import torch
 
-from oocr.data.datasets.lmdb_dataset import ImageListDataset, LmdbTextDataset
-from oocr.metrics.text_metrics import mean_ned, word_accuracy
-from oocr.utils.util import get_device
+from ocrzoo.data.datasets.lmdb_dataset import ImageListDataset, LmdbTextDataset
+from ocrzoo.metrics.text_metrics import mean_ned, word_accuracy
+from ocrzoo.utils.util import get_device
 
 SUITES = {
     "common": ["test/IIIT5k", "test/SVT", "test/IC13_857", "test/IC15_1811", "test/SVTP", "test/CUTE80"],
@@ -63,7 +63,7 @@ def main(argv=None):
     ap.add_argument("--openocr-root")
     ap.add_argument("--head", choices=["ctc", "gtc"], default="ctc")
     ap.add_argument("--suites", nargs="+", default=["common", "u14m", "ost", "extra"], choices=list(SUITES))
-    ap.add_argument("--device", default=None, help="cpu / mps / cuda (default: OOCR device order)")
+    ap.add_argument("--device", default=None, help="cpu / mps / cuda (default: OCRZoo device order)")
     ap.add_argument("--batch-size", type=int, default=128)
     ap.add_argument("--max-ratio", type=int, default=12, help="MSR aspect cap (training used 12)")
     ap.add_argument("--skip", nargs="*", default=[], help="set paths to leave out, e.g. u14m/general")
@@ -71,7 +71,7 @@ def main(argv=None):
     ap.add_argument("--out", help="write results JSON here")
     a = ap.parse_args(argv)
 
-    from oocr.models.openocr_adapter import OpenOCRRecognizer
+    from ocrzoo.models.openocr_adapter import OpenOCRRecognizer
 
     device = a.device or str(get_device())
     model = OpenOCRRecognizer(a.config, a.checkpoint, a.openocr_root, device=device, head=a.head,
@@ -81,7 +81,7 @@ def main(argv=None):
               "device": device, "max_ratio": a.max_ratio, "torch": torch.__version__, "machine": platform.machine(),
               "skipped": a.skip, "protocol": "openocr-test-filter, str36 word accuracy, arithmetic mean", "sets": {}, "suites": {}}
     try:
-        result["oocr_commit"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
+        result["ocrzoo_commit"] = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
                                                text=True, cwd=Path(__file__).parent).stdout.strip()
     except OSError:
         pass

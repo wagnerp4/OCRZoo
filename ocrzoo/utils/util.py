@@ -7,7 +7,7 @@ import yaml
 import random
 import numpy as np
 import torch
-from oocr.data.datasets.dataset import get_dataset
+from ocrzoo.data.datasets.dataset import get_dataset
 import time
 import logging
 from logging import FileHandler, StreamHandler, Formatter
@@ -304,9 +304,9 @@ def plot_metric(
 def get_device() -> torch.device:
     """Pick the best available device: CUDA, then Apple MPS, then CPU.
 
-    Set OOCR_DEVICE (e.g. "cpu", "mps", "cuda:1") to override.
+    Set OCRZoo_DEVICE (e.g. "cpu", "mps", "cuda:1") to override.
     """
-    override = os.environ.get("OOCR_DEVICE")
+    override = os.environ.get("OCRZoo_DEVICE")
     if override:
         return torch.device(override)
     if torch.cuda.is_available():

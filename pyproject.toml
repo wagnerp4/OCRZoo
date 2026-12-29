@@ -1,7 +1,7 @@
 [project]
 name = "ocrzoo"
 version = "0.1.0"
-description = "Open-source Optical Character Recognition (OCR) toolkit"
+description = "Distilling a zoo of OCR models into the best lightweight OCR that runs anywhere and reads anything"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

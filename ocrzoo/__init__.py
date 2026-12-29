@@ -1,4 +1,4 @@
-"""OCRZoo: open-source OCR training toolkit."""
+"""OCRZoo: Distilling a zoo of OCR models into the best lightweight OCR that runs anywhere and reads anything."""
 
 import os
 

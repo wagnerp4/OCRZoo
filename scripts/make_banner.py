@@ -82,7 +82,7 @@ def text_block(img, x0):
     title = font("DejaVuSans-Bold.ttf", 132)
     d.text((x0 * S, 96 * S), "OCR", font=title, fill=CREAM)
     d.text((x0 * S + d.textlength("OCR", font=title), 96 * S), "Zoo", font=title, fill=AMBER)
-    d.text((x0 * S, 262 * S), "Every family of OCR model, one benchmark.", font=font("DejaVuSans.ttf", 34), fill=SAND)
+    d.text((x0 * S, 262 * S), "Distil the zoo. Read anything, anywhere.", font=font("DejaVuSans.ttf", 34), fill=SAND)
     f, x, y = font("DejaVuSansMono-Bold.ttf", 26), x0 * S, 350 * S
     for name in FAMILIES:  # zoo enclosure plaques
         w = d.textlength(name, font=f) + 44 * S

@@ -13,7 +13,9 @@
 [![GitHub Forks](https://img.shields.io/github/forks/wagnerp4/OCRZoo?color=22863a)](https://github.com/wagnerp4/OCRZoo/network/members)
 [![GitHub Contributors](https://img.shields.io/github/contributors/wagnerp4/OCRZoo?color=22863a)](https://github.com/wagnerp4/OCRZoo/graphs/contributors)
 
-**Training and benchmarking OCR models of every family on text datasets**
+**Distilling a zoo of OCR models into the best lightweight OCR that runs anywhere and reads anything**
+
+Every OCR model family (CTC, attention, transformer, VLM, OCR packages) is benchmarked here on the same data, metric and devices, and serves as a teacher for one small student model.
 
 </div>
 

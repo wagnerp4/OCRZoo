@@ -1,7 +1,7 @@
 OCRZoo Documentation
 ==============================================================
 
-Welcome to OCRZoo's documentation. OCRZoo is a comprehensive Python library for optical character recognition tasks, providing state-of-the-art models and tools for text extraction from images.
+OCRZoo: Distilling a zoo of OCR models into the best lightweight OCR that runs anywhere and reads anything. Every OCR model family is benchmarked on the same data, metric and devices, and serves as a teacher for one small student model.
 
 Getting Started
 ---------------

@@ -66,6 +66,13 @@ docs = [
     "sphinx-autodoc-typehints>=1.0.0",
 ]
 
+export = [
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "onnxscript>=0.1",
+    "onnxconverter-common>=1.14",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

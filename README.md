@@ -19,6 +19,16 @@ Every OCR model family (CTC, attention, transformer, VLM, OCR packages) is bench
 
 </div>
 
+## Goals
+
+**Main quest: distil the zoo.** Benchmark every OCR model family on the same data, metric and devices, then use the best of them as teachers for one small student that runs on any CPU, GPU, phone or browser and reads scene text, documents and handwriting.
+
+**Side quest: our own architecture.** OCRZoo is not only a wrapper around existing models. Alongside distillation we design new lightweight recognisers that build on what the zoo shows works, and test them under the same protocol. Open directions:
+- linear-time encoders (state-space or gated convolution) for long and variable-length lines, where today's small models fail past about 35 characters;
+- compositional output layers (base character + diacritic) for large and accented character sets;
+- architectures that keep the gains of training-only decoders at inference cost zero;
+- designs chosen by measured latency on CPU, Apple GPU / Neural Engine and the browser, not by parameter count alone.
+
 ## Results
 
 ### Scene-text recognition: SVTRv2-T reproduced
@@ -59,6 +69,30 @@ Deployed model (CTC head): 5.13 M parameters, 17.8 ms per image at batch size 1 
 
 § The SMTR head decodes at most 25 characters, so it cannot read longer text.
 
+### SVTRv2 T / S / B
+
+Same protocol, CTC heads, released checkpoints; paper values [1] or the OpenOCR README [3] in brackets. T on CPU, S and B on MPS.
+
+| Model | Params (M) | Common | U14M, 6 subsets ‖ | OST | WordArt | LTB 26–35 (cap 12) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SVTRv2-T | 5.13 | 94.82 (94.78) | 78.53 (78.78) | 67.61 (71.4) | 81.60 | 44.31 (47.8) |
+| SVTRv2-S | 11.25 | 96.15 (96.13) | 83.80 (83.73) | 74.83 (78.0) | 84.45 | 44.61 (47.57) |
+| SVTRv2-B | 19.76 | 96.66 (96.57) | 86.33 (86.32) | 80.07 (80.0) | 85.84 | 47.10 (50.23) |
+
+‖ Union14M without General (not run for S and B); the paper value in brackets is the mean of the same six published subsets. S and B match every published subset within ±0.3, T within ±0.7. LTB is lower than published at the config's aspect cap of 12, as measured for T above. OST for T and S stays below the paper, B matches.
+
+### Runs anywhere: export and latency
+
+`python -m ocrzoo.cli.export_bench` exports each CTC model to ONNX (dynamic, plus one static graph per input shape, also in float16, for Core ML through ONNX Runtime), checks every backend on IIIT5K and times batch-1 inference without pre- or post-processing (median of 300 runs after warm-up). Cells are ms at 32×128 / 32×256 input. Apple M5 Pro laptop on a weak 22 W charger, macOS 27.2.1, other jobs running.
+
+| Model | IIIT5K acc. (n) | PyTorch CPU | ONNX Runtime CPU | PyTorch MPS | Core ML fp32 | Core ML fp16, Neural Engine | Core ML fp16, all units |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| SVTRv2-T (5.1 M) | 98.70 (3,000) | 8.9 / 14.7 | 8.0 / 14.4 | 3.7 / 5.5 | 3.6 / 5.5 | 1.0 / 2.1 | 1.0 / 2.1 |
+| SVTRv2-S (11.2 M) | 99.13 (3,000) | 12.6 / 20.8 | 12.3 / 21.7 | 6.3 / 7.1 | 3.2 / 9.3 | 1.4 / 3.3 | 1.4 / 3.3 |
+| SVTRv2-B (19.8 M) | 99.10 (1,000) | 20.5 / 35.3 | 19.6 / 34.9 | 6.7 / 6.6 | 4.8 / 11.2 | 2.0 / 5.4 | 2.1 / 5.4 |
+
+Accuracy is identical on every backend; float16 changes at most 0.10 % of predictions. The Neural Engine is only used with float16 graphs: in float32 the “CPU + Neural Engine” setting is exactly as fast as “CPU only”, so it appears to fall back to the CPU. Timings are noisy (PyTorch CPU for T ranged from 8.9 to 14.5 ms at 32×128 across runs). Full per-backend tables: `outputs/latency/*.json`.
+
 ### Fine-tuned TrOCR
 
 | Dataset | Model | WER (%) | CER (%) |
@@ -86,6 +120,8 @@ Test labels follow the OpenOCR protocol: whitespace removed, ASCII-folded, at mo
 | SVTRv2-T [1] | CNN + attention encoder, CTC head (SMTR [12] guidance decoder used in training) | [OpenOCR](https://github.com/Topdu/OpenOCR) [3] | `ocrzoo.models.openocr_adapter` |
 | TrOCR [16] | ViT encoder, autoregressive transformer decoder | Hugging Face `microsoft/trocr-*` | `ocrzoo.cli.training`, `ocrzoo.cli.inference` |
 | Donut [17], Nougat [18] | OCR-free document transformers | Hugging Face | `ocrzoo.models.models` |
+
+Own tools: `ocrzoo.cli.eval_str` (OpenOCR-protocol evaluation on LMDB, parquet and list datasets), `ocrzoo.cli.export_bench` (ONNX / Core ML export with accuracy check and latency per backend), `ocrzoo.metrics.text_metrics` (str36 accuracy, NED, corpus CER/WER).
 
 ## References
 

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="data/image.png" alt="Project Logo" width="600"/>
+  <img src="data/banner.png" alt="OCRZoo: an owl made of letters next to the model families CTC, attention, transformer, VLM and packages" width="800"/>
 </p>
 
 <div align="center">
@@ -44,12 +44,12 @@ Word accuracy (%) after the standard 36-character normalisation (lowercase, lett
 | | **Average** | | **67.61** | 71.4 * |
 | Other | WordArt | 1,511 | 81.60 | — |
 | | IC13-1015 / IC15-2077 | 1,015 / 2,077 | 97.93 / 87.24 | — |
-| LTB (long text) | 26–35 chars | 3,376 | 44.31 (47.19 †) | 47.8 |
+| LTB (long text) | 26–35 chars | 3,376 | 44.31 (47.84 †) | 47.8 |
 | | 36–55 / ≥ 56 chars | 1,147 / 266 | 10.90 / 0.00 | — |
 
 Model: 5.13 M parameters, 17.8 ms per image at batch size 1 (CPU).
 \* The checkpoint's own result file reports OST 67.26, so the paper value likely comes from another checkpoint.
-† With the aspect-ratio cap raised from 12 to 16 at test time.
+† With the test-time aspect-ratio cap raised from 12 to 25 (cap 16: 47.19, cap 40: 47.72). Past 35 characters accuracy drops to 25.81 (36–55 chars) and 1.13 (≥56 chars) at cap 25.
 
 ### Fine-tuned TrOCR
 

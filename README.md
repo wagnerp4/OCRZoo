@@ -69,17 +69,24 @@ Deployed model (CTC head): 5.13 M parameters, 17.8 ms per image at batch size 1 
 
 § The SMTR head decodes at most 25 characters, so it cannot read longer text.
 
-### SVTRv2 T / S / B
+### Released checkpoints reproduced
 
-Same protocol, CTC heads, released checkpoints; paper values [1] or the OpenOCR README [3] in brackets. T on CPU, S and B on MPS.
+Same protocol, released checkpoints; paper values [1] or the OpenOCR README [3] in brackets. SVTRv2 rows use the CTC head (T on CPU, the rest on MPS). SMTR [12] is autoregressive; MDiff4STR [19] decodes by iterative masked diffusion.
 
 | Model | Params (M) | Common | U14M, 6 subsets ‖ | OST | WordArt | LTB 26–35 (cap 12) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | SVTRv2-T | 5.13 | 94.82 (94.78) | 78.53 (78.78) | 67.61 (71.4) | 81.60 | 44.31 (47.8) |
 | SVTRv2-S | 11.25 | 96.15 (96.13) | 83.80 (83.73) | 74.83 (78.0) | 84.45 | 44.61 (47.57) |
 | SVTRv2-B | 19.76 | 96.66 (96.57) | 86.33 (86.32) | 80.07 (80.0) | 85.84 | 47.10 (50.23) |
+| SMTR ¶ | 15.82 | 95.82 (95.9) | 85.07 (85.23) | 73.05 | 85.11 | — § |
+| MDiff4STR-S | 18.89 | 96.44 (96.38) | 87.20 (87.20) | 81.44 | 87.43 | — § |
+| MDiff4STR-B | 31.93 | 97.42 (97.3) | 88.73 (88.72) | 84.06 | 87.89 | — § |
 
-‖ Union14M without General (not run for S and B); the paper value in brackets is the mean of the same six published subsets. S and B match every published subset within ±0.3, T within ±0.7. LTB is lower than published at the config's aspect cap of 12, as measured for T above. OST for T and S stays below the paper, B matches.
+‖ Union14M without General (run only for T, see above); the paper value in brackets is the mean of the same six published subsets. SVTRv2-S/B and MDiff4STR-S/B match every published subset within ±0.3, SVTRv2-T within ±0.7. LTB is lower than published at the config's aspect cap of 12, as measured for T above. OST for T and S stays below the paper, B matches.
+
+§ SMTR and MDiff4STR decode at most 25 characters in standard inference, so they score near 0 on LTB here; SMTR's published 51.0 uses its separate long-text inference, not yet implemented.
+
+¶ SMTR's own test resize (`RatioDataSet`) differs from the one OCRZoo implements (`RatioDataSetTVResize`); its average matches, but individual Union14M subsets differ by up to ±3.7.
 
 ### Runs anywhere: export and latency
 
@@ -119,6 +126,7 @@ Test labels follow the OpenOCR protocol: whitespace removed, ASCII-folded, at mo
 | --- | --- | --- | --- |
 | SVTRv2-T [1] | CNN + attention encoder, CTC head (SMTR [12] guidance decoder used in training) | [OpenOCR](https://github.com/Topdu/OpenOCR) [3] | `ocrzoo.models.openocr_adapter` |
 | TrOCR [16] | ViT encoder, autoregressive transformer decoder | Hugging Face `microsoft/trocr-*` | `ocrzoo.cli.training`, `ocrzoo.cli.inference` |
+| SVTRv2-S/B [1], SMTR [12], MDiff4STR [19] | CTC, autoregressive and masked-diffusion recognisers | [OpenOCR](https://github.com/Topdu/OpenOCR) [3], Hugging Face `topdu/MDiff4STR` | `ocrzoo.models.openocr_adapter` |
 | Donut [17], Nougat [18] | OCR-free document transformers | Hugging Face | `ocrzoo.models.models` |
 
 Own tools: `ocrzoo.cli.eval_str` (OpenOCR-protocol evaluation on LMDB, parquet and list datasets), `ocrzoo.cli.export_bench` (ONNX / Core ML export with accuracy check and latency per backend), `ocrzoo.metrics.text_metrics` (str36 accuracy, NED, corpus CER/WER).
@@ -143,3 +151,4 @@ Own tools: `ocrzoo.cli.eval_str` (OpenOCR-protocol evaluation on LMDB, parquet a
 16. M. Li et al. *TrOCR: Transformer-based Optical Character Recognition with Pre-trained Models.* AAAI 2023. [arXiv:2109.10282](https://arxiv.org/abs/2109.10282)
 17. G. Kim et al. *OCR-free Document Understanding Transformer* (Donut). ECCV 2022. [arXiv:2111.15664](https://arxiv.org/abs/2111.15664)
 18. L. Blecher et al. *Nougat: Neural Optical Understanding for Academic Documents.* 2023. [arXiv:2308.13418](https://arxiv.org/abs/2308.13418)
+19. Y. Du et al. *MDiff4STR: Mask Diffusion Model for Scene Text Recognition.* AAAI 2026. [arXiv:2512.01422](https://arxiv.org/abs/2512.01422)

@@ -13,232 +13,89 @@
 [![GitHub Forks](https://img.shields.io/github/forks/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/network/members)
 [![GitHub Contributors](https://img.shields.io/github/contributors/wagnerp4/OOCR?color=22863a)](https://github.com/wagnerp4/OOCR/graphs/contributors)
 
-**A Framework for Training Machine Learning Models for Character Recognition**
-
-[Supported Datasets](#-supported-datasets) •
-[Training Examples](#-training-examples) •
-[Inference](#-inference) •
-[Data Generation](#-data-generation)
+**Training and benchmarking OCR models of every family on text datasets**
 
 </div>
 
-OOCR is an open-source toolkit for training and deploying OCR models. It provides:
-- **Easy-to-use CLI** for training and inference
-- **Multiple Model Support**: TrOCR, Donut, and Nougat architectures
-- **Data Processing**: Built-in support for IAM, MNIST, and SROIE datasets
-- **Synthetic Data Generation**: Tools to create custom training data
+## Results
 
-Perfect for researchers and developers in search of a highly accurate OCR model for
-handwritten and printed text recognition tasks.
+### Scene-text recognition: SVTRv2-T reproduced
 
-# Development Setup (with uv)
+Word accuracy (%) after the standard 36-character normalisation (lowercase, letters and digits only); suite scores are arithmetic means. "Paper" is SVTRv2 Table 3 [1]. OOCR evaluates the released checkpoint with its own data loaders and metrics (`python -m oocr.cli.eval_str`), CTC head only, on an Apple M-series CPU (PyTorch 2.16).
 
-Create virtual environment:
-```bash
-# Create and activate virtual environment
-python -m venv .venv # with uv: uv venv
-source .venv/bin/activate  # Unix/macOS
-.venv\Scripts\activate  # Windows
-```
+| Suite | Set | n | OOCR | Paper |
+| --- | --- | ---: | ---: | ---: |
+| Common | IIIT5K | 3,000 | 98.70 | 98.6 |
+| | SVT | 647 | 96.60 | 96.6 |
+| | IC13 | 857 | 98.02 | 98.0 |
+| | IC15 | 1,811 | 88.40 | 88.4 |
+| | SVTP | 645 | 90.70 | 90.5 |
+| | CUTE80 | 288 | 96.53 | 96.5 |
+| | **Average** | | **94.82** | **94.78** |
+| Union14M-Benchmark | Curve | 2,426 | 83.64 | 83.6 |
+| | Multi-Oriented | 1,369 | 75.46 | 76.0 |
+| | Artistic | 900 | 70.78 | 71.2 |
+| | Contextless | 779 | 81.77 | 82.4 |
+| | Salient | 1,583 | 77.01 | 77.2 |
+| | Multi-Words | 824 | 82.52 | 82.3 |
+| | General | 399,354 | 80.92 | 80.7 |
+| | **Average** | | **78.87** | **79.05** |
+| OST | Weak / Heavy | 2,416 / 2,416 | 76.57 / 58.65 | — |
+| | **Average** | | **67.61** | 71.4 * |
+| Other | WordArt | 1,511 | 81.60 | — |
+| | IC13-1015 / IC15-2077 | 1,015 / 2,077 | 97.93 / 87.24 | — |
+| LTB (long text) | 26–35 chars | 3,376 | 44.31 (47.19 †) | 47.8 |
+| | 36–55 / ≥ 56 chars | 1,147 / 266 | 10.90 / 0.00 | — |
 
-Install dependencies:
-```bash
-# Install dependencies
-uv pip install .  # main dependencies
-uv pip install ".[dev]"  # with dev dependencies
-uv pip install ".[docs]"  # with docs dependencies
-uv pip install ".[dev,docs]"  # all dependencies
+Model: 5.13 M parameters, 17.8 ms per image at batch size 1 (CPU).
+\* The checkpoint's own result file reports OST 67.26, so the paper value likely comes from another checkpoint.
+† With the aspect-ratio cap raised from 12 to 16 at test time.
 
-# Pre-commit hooks
-uv pip install pre-commit
-pre-commit install
+### Fine-tuned TrOCR
 
-# Apply formatting and linting
-ruff check   # Lint all files in the current directory.
-ruff format  # Format all files in the current directory.
+| Dataset | Model | WER (%) | CER (%) |
+| --- | --- | ---: | ---: |
+| IAM words | TrOCR-large-handwritten | 12.33 | 5.32 |
+| SROIE | TrOCR-base-printed | 4.90 | 0.79 |
 
-# Run tests
-pytest # all tests
-pytest --cov=oocr # coverage
-pytest tests/unit/test_models/test_trocr.py # specific test
-```
+## Data
 
-# Devices
+| Data | Use | Source |
+| --- | --- | --- |
+| Union14M-L-Filter (3.22 M crops) | STR training data of the checkpoint | Union14M [2], filtered by [1] |
+| IIIT5K [4], SVT [5], IC13 [6], IC15 [7], SVTP [8], CUTE80 [9] | STR test | LMDBs from [OpenOCR-Data](https://huggingface.co/datasets/topdu/OpenOCR-Data) |
+| Union14M-Benchmark [2], OST [10], WordArt [11], LTB [12] | STR test | same |
+| IAM [13], RIMES [14], NorHand | HTR lines | [Teklia](https://huggingface.co/Teklia) mirrors |
+| IAM words, SROIE [15] | TrOCR fine-tuning | Kaggle |
+| Romanian synthetic lines | fine-tuning and evaluation | `oocr/generation/generator.py` |
 
-Training and inference pick the best available device: CUDA, then Apple
-Silicon (MPS), then CPU. Set `OOCR_DEVICE` to override, e.g.
-`OOCR_DEVICE=cpu python -m oocr.cli.training ...`. On MPS, ops that PyTorch
-has not implemented there fall back to the CPU automatically.
+Test labels follow the OpenOCR protocol: whitespace removed, ASCII-folded, at most 25 characters (except LTB), 94-character set. Each dataset keeps its original licence.
 
-# Supported Datasets
-1. **IAM Words Dataset** - [Download Link](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
-2. **Synthetic Dataset** - Romanian examples at [Download Link](https://drive.google.com/drive/folders/1ErvjszLBqVIrO7wnsVUc6zWv5CtPmgF_?usp=sharing) or create your own using `oocr/generation/generator.py`. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure.
-3. **MNIST Dataset** - (Auto-downloads)
-4. **SROIE Dataset** - (Auto-downloads with kaggle credentials) [Download Link](https://www.kaggle.com/datasets/nibinv23/iam-handwriting-word-database)
+## Models
 
-### Kaggle Setup:
-You can to set up kaggle credentials to automatically download the SROIE, and IAM datasets.
-Else you can download the dataset manually from the kaggle website.
-Setup kaggle credentials:
-1. First, create a Kaggle account if you don't have one at https://www.kaggle.com
-2. Once logged in, go to your account settings:
-- Click on your profile picture
-- Go to "Settings"
-- Scroll down to "API" section
-- Click "Create New Token"
-- This will download a file called kaggle.json
-3. Create a directory in your home directory called `.kaggle`
-```bash
-# On Windows:
-mkdir %USERPROFILE%\.kaggle
+| Model | Type | Weights | Used via |
+| --- | --- | --- | --- |
+| SVTRv2-T [1] | CNN + attention encoder, CTC head (SMTR [12] guidance decoder used in training) | [OpenOCR](https://github.com/Topdu/OpenOCR) [3] | `oocr.models.openocr_adapter` |
+| TrOCR [16] | ViT encoder, autoregressive transformer decoder | Hugging Face `microsoft/trocr-*` | `oocr.cli.training`, `oocr.cli.inference` |
+| Donut [17], Nougat [18] | OCR-free document transformers | Hugging Face | `oocr.models.models` |
 
-# On Linux/Mac:
-mkdir ~/.kaggle
-```
-4. Move the kaggle.json file to the ~/.kaggle/ directory
-- Ensure the file permissions are secure: chmod 600 ~/.kaggle/kaggle.json
-3.Install kaggle if you haven't:
-```bash
-pip install kaggle
-```
+## References
 
-
-# Training
-
-```sh
-# Basic training
-python -m oocr.cli.training --data data/datasets/ocr_dataset --epochs 5
-
-# Different datasets
-python -m oocr.cli.training --data data/datasets/iam_words --epochs 5 --dataset IAM
-python -m oocr.cli.training --epochs 5 --dataset MNIST --fraction 0.01  # Auto-downloads
-
-# Alternative models
-python -m oocr.cli.training --data data/datasets/ocr_dataset --model naver-clova-ix/donut-base --batchsize 1
-python -m oocr.cli.training --data data/datasets/ocr_dataset --model facebook/nougat-base --batchsize 4
-
-# Resume from checkpoint
-python -m oocr.cli.training --data data/datasets/ocr_dataset \
-                --checkpoint data/output/ocr_dataset/trocr-large-handwritten/e20_lr1e-06_b4_1222/best_checkpoint.pt \
-                --epochs 20
-
-# Use config file
-python -m oocr.cli.training --config configs/datasets-configs/custom.yaml
-```
-
-### Training Arguments
-
-| Argument | Description | Default |
-|----------|-------------|---------|
-| `data` | Training data directory path | Required |
-| `--evaldata` | Evaluation data directory | `data/datasets/balcesu_test` |
-| `--output` | Output directory for checkpoints/logs | `data/output` |
-| `--checkpoint` | Path to resume training from | `None` |
-| `--model` | Model choice (trocr-base/large, handwritten) | `microsoft/trocr-large-handwritten` |
-| `--dataset` | Dataset type (IAM/MNIST/custom) | `custom` |
-| `--epochs` | Number of training epochs | `5` |
-| `--batchsize` | Training batch size | `4` |
-| `--lr` | Learning rate | `1e-6` |
-| `--lr_patience` | Epochs before LR reduction | `2` |
-| `--val_iters` | Evaluation frequency (epochs) | `1` |
-| `--num_samples` | Validation samples to display | `10` |
-
-# Inference
-
-```bash
-# Basic usage with just an image
-python -m oocr.cli.inference --image_path path/to/image.jpg
-
-# Using a specific model and checkpoint
-python -m oocr.cli.inference --image_path path/to/image.jpg --model_path path/to/model --checkpoint_path path/to/checkpoint.pt
-
-# Using all options
-python -m oocr.cli.inference --image_path path/to/image.jpg \
-                   --model_path custom/model/path \
-                   --checkpoint_path custom/checkpoint.pt \
-                   --reference_text_path custom/reference.txt \
-                   --predictions_file custom/predictions.json \
-                   --draw # Draw bounding boxes on the image
-
-# One-line string:
-python -m oocr.cli.inference --image_path data\inference\Balcescu.png --checkpoint_path data\output\oscar_v2_50k\trocr-large-handwritten\e20_lr1e-06_b4_fr1.0_tfr1.0_balcesu_test\trocr-large-handwritten-best-char_acc.pt --predictions_file data\output\sroie\SROIE2019\trocr-base-printed\e10_lr1e-06_b8_fr1.0_tfr1.0_1\predictions\test_preds_e2.json
-```
-
-# 📊 Benchmarks
-
-The TrOCR framework has been evaluated on multiple datasets, showing strong performance on both handwritten and historical document recognition tasks:
-
-### Performance Overview
-
-| Dataset | Model | WER (%) | CER (%) | Char Acc (%) | Test Loss |
-|---------|--------|----------|----------|--------------|-----------|
-| IAM Words | TrOCR-large | 12.33 | 5.32 | 92.61 | 0.0059 |
-| SROIE | TrOCR-base-printed | 4.90 | 0.79 | 97.90 | 0.0030 |
-
-### Dataset Details
-- **IAM Words**: Standard benchmark for English handwritten text recognition
-- **OSCAR**: Custom 5k sample dataset with mixed printed/handwritten text
-- **SROIE**: Receipt OCR dataset with printed text, focusing on retail receipts and invoices
-
-### Key Observations
-- Strong performance on standard handwriting benchmarks (IAM)
-- Robust handling of mixed printed/handwritten content (OSCAR v2)
-- Acceptable performance on historical documents despite their complexity
-- Character-level accuracy consistently above 84% across all datasets
-- Lower loss on historical documents mainly due corroded samples in the synthetic dataset
-
-# Data Generation
-
-`oocr/generation/generator.py` creates synthetic OCR training data. It requires a text dataset (.txt file) and a set of fonts and backgrounds. An alternative is to use the trdg library to generate synthetic data [Download Link](https://github.com/Belval/TextRecognitionDataGenerator), they use the same dataset structure. You may run into some issues setting it up, because the trdg package does not receive support anymore. But once set up the integrated generator has better augmentation than the generator offered here.
-
-You can download two romanian language datasets (wiki-dump and OSCAR dataset) using this script:
-```sh
-python data/generation/data/download_text_dataset.py
-```
-
-Next, consider the following input structure:
-```sh
-generation/
-├── assets
-    ├── fonts # place your fonts here
-    ├── backgrounds # place your backgrounds here
-└── data/
-    ├── input/
-        ├── text-dataset.txt # arbitrary text dataset
-    ├── output/
-        # empty directory
-├── generator.py
-```
-
-Run this command in your environment to generate synthetic dataset:
-```sh
-python -m oocr.generation.generator data/generation/data/input/text-dataset.txt data/generation/data/output/ocr_dataset --image_count 50 --sentences_per_page 1 --max_length 100 --characters "ăâîșțĂÂÎȘȚ"
-```
-We get a new directoru in under *generation/data/output*:
-```sh
-├── output/
-    ├── ocr_dataset/
-      ├── labels.csv
-      ├── labels.txt
-      └── images/
-          ├── image0.png
-          ├── image1.png
-          └── ...
-```
-
-labels.txt:
-```sh
-{image0.png}\t{text0}
-{image1.png}\t{text1}
-...
-```
-
-You can use the generated dataset for training your OCR model by chosing the `--data` argument to point to the generated dataset and `--dataset` to `custom`.
-
-# Acknowledgments
-
-- https://github.com/microsoft/unilm/tree/master/trocr
-- https://github.com/Belval/TextRecognitionDataGenerator
-- https://www.kaggle.com/datasets/urbikn/sroie-datasetv2/data
-- https://github.com/naver-ai/donut
-- https://github.com/facebookresearch/nougat
+1. Y. Du et al. *SVTRv2: CTC Beats Encoder-Decoder Models in Scene Text Recognition.* ICCV 2025. [arXiv:2411.15858](https://arxiv.org/abs/2411.15858)
+2. Q. Jiang et al. *Revisiting Scene Text Recognition: A Data Perspective* (Union14M). ICCV 2023. [arXiv:2307.08723](https://arxiv.org/abs/2307.08723)
+3. Topdu/OpenOCR. https://github.com/Topdu/OpenOCR (Apache-2.0)
+4. A. Mishra, K. Alahari, C. V. Jawahar. *Scene Text Recognition using Higher Order Language Priors* (IIIT5K). BMVC 2012.
+5. K. Wang, B. Babenko, S. Belongie. *End-to-End Scene Text Recognition* (SVT). ICCV 2011.
+6. D. Karatzas et al. *ICDAR 2013 Robust Reading Competition.* ICDAR 2013.
+7. D. Karatzas et al. *ICDAR 2015 Competition on Robust Reading.* ICDAR 2015.
+8. T. Q. Phan et al. *Recognizing Text with Perspective Distortion in Natural Scenes* (SVTP). ICCV 2013.
+9. A. Risnumawan et al. *A Robust Arbitrary Text Detection System for Natural Scene Images* (CUTE80). ESWA 2014.
+10. Y. Wang et al. *From Two to One: A New Scene Text Recognizer with Visual Language Modeling Network* (OST). ICCV 2021. [arXiv:2108.09661](https://arxiv.org/abs/2108.09661)
+11. X. Xie et al. *Toward Understanding WordArt: Corner-Guided Transformer for Scene Text Recognition.* ECCV 2022. [arXiv:2208.00438](https://arxiv.org/abs/2208.00438)
+12. Y. Du et al. *Out of Length Text Recognition with Sub-String Matching* (SMTR, LTB). AAAI 2025. [arXiv:2407.12317](https://arxiv.org/abs/2407.12317)
+13. U.-V. Marti, H. Bunke. *The IAM-database: an English sentence database for offline handwriting recognition.* IJDAR 2002.
+14. E. Grosicki, H. El-Abed. *ICDAR 2011 French Handwriting Recognition Competition* (RIMES). ICDAR 2011.
+15. Z. Huang et al. *ICDAR2019 Competition on Scanned Receipt OCR and Information Extraction* (SROIE). ICDAR 2019.
+16. M. Li et al. *TrOCR: Transformer-based Optical Character Recognition with Pre-trained Models.* AAAI 2023. [arXiv:2109.10282](https://arxiv.org/abs/2109.10282)
+17. G. Kim et al. *OCR-free Document Understanding Transformer* (Donut). ECCV 2022. [arXiv:2111.15664](https://arxiv.org/abs/2111.15664)
+18. L. Blecher et al. *Nougat: Neural Optical Understanding for Academic Documents.* 2023. [arXiv:2308.13418](https://arxiv.org/abs/2308.13418)

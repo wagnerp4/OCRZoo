@@ -7,8 +7,8 @@
 ### Installation
 
    ```bash
-   git clone https://github.com/[your-github-username]/oocr.git
-   cd oocr
+   git clone https://github.com/[your-github-username]/ocrzoo.git
+   cd ocrzoo
    npm install -D vitepress vue
    npm run docs:dev
    ```
@@ -25,7 +25,7 @@ TODO:
 - create CI/CD pipeline in .github/workflows
 
 - adapt directory structure:
-oocr/
+ocrzoo/
 ├── core/
 │   ├── __init__.py
 │   ├── config.py          # Configuration management

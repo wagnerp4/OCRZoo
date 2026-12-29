@@ -1,7 +1,7 @@
-Open-source Optical Character Recognition (OOCR) Documentation
+OCRZoo Documentation
 ==============================================================
 
-Welcome to OOCR's documentation. OOCR is a comprehensive Python library for optical character recognition tasks, providing state-of-the-art models and tools for text extraction from images.
+Welcome to OCRZoo's documentation. OCRZoo is a comprehensive Python library for optical character recognition tasks, providing state-of-the-art models and tools for text extraction from images.
 
 Getting Started
 ---------------
@@ -35,4 +35,4 @@ Indices and Tables
 License
 -------
 
-This project is licensed under the MIT License - see the `LICENSE <https://github.com/wagnerp4/OOCR/blob/main/LICENSE>`_ file for details.
+This project is licensed under the MIT License - see the `LICENSE <https://github.com/wagnerp4/OCRZoo/blob/main/LICENSE>`_ file for details.

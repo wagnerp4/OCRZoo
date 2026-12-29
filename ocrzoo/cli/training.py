@@ -8,7 +8,7 @@ from torch.optim import AdamW
 from tqdm import tqdm
 from transformers import logging
 from collections import defaultdict
-from oocr.utils.util import (
+from ocrzoo.utils.util import (
     plot_metric,
     set_seed,
     load_config,
@@ -20,13 +20,13 @@ from oocr.utils.util import (
     compute_metrics,
     get_device,
 )
-from oocr.models.models import (
+from ocrzoo.models.models import (
     get_processor_and_model,
     train_step,
     generate_step,
     calculate_confidence_scores,
 )
-from oocr.data.datasets.dataset import (
+from ocrzoo.data.datasets.dataset import (
     init_dataset,
 )
 

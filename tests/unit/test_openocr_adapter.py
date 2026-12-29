@@ -1,6 +1,6 @@
 from PIL import Image
 
-from oocr.models.openocr_adapter import msr_shape, msr_tensor
+from ocrzoo.models.openocr_adapter import msr_shape, msr_tensor
 
 
 def test_msr_shapes_match_openocr():

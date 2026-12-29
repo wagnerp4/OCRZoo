@@ -1,18 +1,18 @@
 Command line
 ============
 
-Training (``python -m oocr.cli.training``)
+Training (``python -m ocrzoo.cli.training``)
 ------------------------------------------
 
-.. automodule:: oocr.cli.training
+.. automodule:: ocrzoo.cli.training
    :members:
    :undoc-members:
    :show-inheritance:
 
-Inference (``python -m oocr.cli.inference``)
+Inference (``python -m ocrzoo.cli.inference``)
 --------------------------------------------
 
-.. automodule:: oocr.cli.inference
+.. automodule:: ocrzoo.cli.inference
    :members:
    :undoc-members:
    :show-inheritance:

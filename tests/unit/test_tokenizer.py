@@ -1,7 +1,7 @@
 import logging
 from types import SimpleNamespace
 
-from oocr.utils.util import update_tokenizer
+from ocrzoo.utils.util import update_tokenizer
 
 
 def test_update_tokenizer_without_special_chars():

@@ -1,5 +1,5 @@
 import pytest
-from oocr.cli.inference import extract_text_ckpt, clean_whitespaces
+from ocrzoo.cli.inference import extract_text_ckpt, clean_whitespaces
 
 def test_clean_whitespaces():
     text = "  hello   world  "

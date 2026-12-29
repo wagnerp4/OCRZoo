@@ -100,6 +100,16 @@ Same protocol, released checkpoints; paper values [1] or the OpenOCR README [3] 
 
 Accuracy is identical on every backend; float16 changes at most 0.10 % of predictions. The Neural Engine is only used with float16 graphs: in float32 the “CPU + Neural Engine” setting is exactly as fast as “CPU only”, so it appears to fall back to the CPU. Timings are noisy (PyTorch CPU for T ranged from 8.9 to 14.5 ms at 32×128 across runs). Full per-backend tables: `outputs/latency/*.json`.
 
+**In the browser.** `python -m ocrzoo.cli.web_bench` runs the same models with ONNX Runtime Web 1.31.1 in headless Chrome 159 (same laptop), checks them on 500 IIIT5K crops and times batch 1, including copying the output back to JavaScript (median of 200 runs). Cells are ms at 32×128 / 32×256.
+
+| Model | IIIT5K acc. (n) | WebAssembly, 1 thread | WebAssembly, 8 threads | WebGPU fp32 |
+| --- | ---: | ---: | ---: | ---: |
+| SVTRv2-T (5.1 M) | 98.40 (500) | 88 / 155 | 34 / 62 | 10.3 / 11.9 |
+| SVTRv2-S (11.2 M) | 99.60 (500) | 114 / 240 | 30 / 65 | 8.1 / 8.4 |
+| SVTRv2-B (19.8 M) | 99.40 (500) | 203 / 431 | 53 / 118 | 10.4 / 16.5 |
+
+Every browser backend agrees with PyTorch on 100 % of the check crops. WebGPU fp32 is 3–8× faster than 8-thread WebAssembly (8–29× faster than one thread) and grows least with model size; T measuring slower than S is noise from the same busy, weakly charged laptop. The float16 graph is wrong on WebGPU in this version (it predicts only blanks, while the same file is correct in WebAssembly), so it is left out.
+
 ### Fine-tuned TrOCR
 
 | Dataset | Model | WER (%) | CER (%) |
@@ -129,7 +139,7 @@ Test labels follow the OpenOCR protocol: whitespace removed, ASCII-folded, at mo
 | SVTRv2-S/B [1], SMTR [12], MDiff4STR [19] | CTC, autoregressive and masked-diffusion recognisers | [OpenOCR](https://github.com/Topdu/OpenOCR) [3], Hugging Face `topdu/MDiff4STR` | `ocrzoo.models.openocr_adapter` |
 | Donut [17], Nougat [18] | OCR-free document transformers | Hugging Face | `ocrzoo.models.models` |
 
-Own tools: `ocrzoo.cli.eval_str` (OpenOCR-protocol evaluation on LMDB, parquet and list datasets), `ocrzoo.cli.export_bench` (ONNX / Core ML export with accuracy check and latency per backend), `ocrzoo.metrics.text_metrics` (str36 accuracy, NED, corpus CER/WER).
+Own tools: `ocrzoo.cli.eval_str` (OpenOCR-protocol evaluation on LMDB, parquet and list datasets), `ocrzoo.cli.export_bench` (ONNX / Core ML export with accuracy check and latency per backend), `ocrzoo.cli.web_bench` (the same in the browser: ONNX Runtime Web, WebAssembly and WebGPU), `ocrzoo.metrics.text_metrics` (str36 accuracy, NED, corpus CER/WER).
 
 ## References
 

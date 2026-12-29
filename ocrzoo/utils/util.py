@@ -304,9 +304,9 @@ def plot_metric(
 def get_device() -> torch.device:
     """Pick the best available device: CUDA, then Apple MPS, then CPU.
 
-    Set OCRZoo_DEVICE (e.g. "cpu", "mps", "cuda:1") to override.
+    Set OCRZOO_DEVICE (e.g. "cpu", "mps", "cuda:1") to override. OOCR_DEVICE still works.
     """
-    override = os.environ.get("OCRZoo_DEVICE")
+    override = os.environ.get("OCRZOO_DEVICE") or os.environ.get("OOCR_DEVICE")
     if override:
         return torch.device(override)
     if torch.cuda.is_available():

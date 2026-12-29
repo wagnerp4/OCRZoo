@@ -44,6 +44,8 @@ dependencies = [
     "protobuf>=5.29.2",  # needed to convert the TrOCR small tokenizer
     "tokenizers>=0.21.0",
     "jiwer>=3.0.5",  # Word Error Rate calculation
+    "rapidfuzz>=3.0.0",  # edit distance for CER / NED
+    "lmdb>=1.4.1",  # OpenOCR / PARSeq benchmark LMDBs
     
     # Utilities
     "tqdm>=4.67.1",

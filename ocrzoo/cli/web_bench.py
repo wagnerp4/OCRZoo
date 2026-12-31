@@ -112,14 +112,17 @@ def run_page(args, httpd, site, backend):
     """Open the page for one backend in a fresh headless Chrome; return its posted result or None."""
     httpd.done.clear()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/index.html?b={backend}"
-    chrome = subprocess.Popen([args.chrome, "--headless=new", "--enable-unsafe-webgpu", "--no-first-run",
-                               "--no-default-browser-check", f"--user-data-dir={site / 'profile'}", url],
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        return httpd.result if httpd.done.wait(args.timeout) else None
-    finally:
-        chrome.terminate()
-        chrome.wait(30)
+    # New profile per backend: with a shared one, Chrome restores the previous (killed) run's tab, which then
+    # competes for the CPU and may post its result first.
+    with tempfile.TemporaryDirectory(prefix="profile-", dir=site, ignore_cleanup_errors=True) as profile:
+        chrome = subprocess.Popen([args.chrome, "--headless=new", "--enable-unsafe-webgpu", "--no-first-run",
+                                   "--no-default-browser-check", f"--user-data-dir={profile}", url],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            return httpd.result if httpd.done.wait(args.timeout) else None
+        finally:
+            chrome.terminate()
+            chrome.wait(30)
 
 
 def main(argv=None):

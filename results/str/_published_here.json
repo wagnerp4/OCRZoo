@@ -1,0 +1,9 @@
+{
+ "_comment": "Evaluated earlier with ocrzoo.cli.eval_str on Apple hardware; averages copied from the README tables.",
+ "svtrv2-t": {"params_m": 5.13, "suites": {"common": 94.82, "u14m": 78.53, "ost": 67.61}},
+ "svtrv2-s": {"params_m": 11.25, "suites": {"common": 96.15, "u14m": 83.80, "ost": 74.83}},
+ "svtrv2-b": {"params_m": 19.76, "suites": {"common": 96.66, "u14m": 86.33, "ost": 80.07}},
+ "smtr": {"params_m": 15.82, "suites": {"common": 95.82, "u14m": 85.07, "ost": 73.05}},
+ "mdiff4str-s": {"params_m": 18.89, "suites": {"common": 96.44, "u14m": 87.20, "ost": 81.44}},
+ "mdiff4str-b": {"params_m": 31.93, "suites": {"common": 97.42, "u14m": 88.73, "ost": 84.06}}
+}

@@ -1,0 +1,106 @@
+{
+ "model": "easyocr-en",
+ "family": "package",
+ "training_data": "not published",
+ "params_m": 3.78,
+ "device": "cuda",
+ "torch": "2.14.1+cu126",
+ "machine": "x86_64",
+ "skipped": [
+  "u14m/general"
+ ],
+ "protocol": "openocr-test-filter, str36 word accuracy, arithmetic mean",
+ "sets": {
+  "test/IIIT5k": {
+   "n": 3000,
+   "acc": 74.87,
+   "ned": 0.1004,
+   "img_per_s": 129.6
+  },
+  "test/SVT": {
+   "n": 647,
+   "acc": 56.57,
+   "ned": 0.1983,
+   "img_per_s": 104.5
+  },
+  "test/IC13_857": {
+   "n": 857,
+   "acc": 77.95,
+   "ned": 0.0905,
+   "img_per_s": 121.9
+  },
+  "test/IC15_1811": {
+   "n": 1811,
+   "acc": 39.65,
+   "ned": 0.3203,
+   "img_per_s": 116.5
+  },
+  "test/SVTP": {
+   "n": 645,
+   "acc": 38.29,
+   "ned": 0.3193,
+   "img_per_s": 98.3
+  },
+  "test/CUTE80": {
+   "n": 288,
+   "acc": 48.61,
+   "ned": 0.279,
+   "img_per_s": 104.0
+  },
+  "u14m/curve": {
+   "n": 2426,
+   "acc": 1.48,
+   "ned": 0.7904,
+   "img_per_s": 110.5
+  },
+  "u14m/multi_oriented": {
+   "n": 1369,
+   "acc": 0.22,
+   "ned": 0.9718,
+   "img_per_s": 117.4
+  },
+  "u14m/artistic": {
+   "n": 900,
+   "acc": 11.89,
+   "ned": 0.4736,
+   "img_per_s": 114.3
+  },
+  "u14m/contextless": {
+   "n": 779,
+   "acc": 32.86,
+   "ned": 0.2926,
+   "img_per_s": 95.2
+  },
+  "u14m/salient": {
+   "n": 1583,
+   "acc": 5.37,
+   "ned": 0.7086,
+   "img_per_s": 110.9
+  },
+  "u14m/multi_words": {
+   "n": 824,
+   "acc": 43.57,
+   "ned": 0.2053,
+   "img_per_s": 84.3
+  },
+  "OST/weak": {
+   "n": 2416,
+   "acc": 24.96,
+   "ned": 0.3259,
+   "img_per_s": 124.7
+  },
+  "OST/heavy": {
+   "n": 2416,
+   "acc": 16.89,
+   "ned": 0.3597,
+   "img_per_s": 121.5
+  }
+ },
+ "suites": {
+  "common": 55.99,
+  "u14m": 15.9,
+  "ost": 20.92
+ },
+ "ocrzoo_commit": "cc79597",
+ "latency_ms_bs1": 8.38
+}

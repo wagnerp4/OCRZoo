@@ -1,0 +1,108 @@
+{
+ "model": "doctr-viptr_tiny",
+ "family": "package",
+ "training_data": "not published",
+ "params_m": 3.26,
+ "device": "cuda",
+ "torch": "2.14.1+cu126",
+ "machine": "x86_64",
+ "skipped": [
+  "u14m/general"
+ ],
+ "sample": null,
+ "limit": null,
+ "protocol": "openocr-test-filter, str36 word accuracy, arithmetic mean",
+ "sets": {
+  "test/IIIT5k": {
+   "n": 3000,
+   "acc": 76.83,
+   "ned": 0.1013,
+   "img_per_s": 390.5
+  },
+  "test/SVT": {
+   "n": 647,
+   "acc": 68.16,
+   "ned": 0.1317,
+   "img_per_s": 271.1
+  },
+  "test/IC13_857": {
+   "n": 857,
+   "acc": 79.0,
+   "ned": 0.0795,
+   "img_per_s": 338.2
+  },
+  "test/IC15_1811": {
+   "n": 1811,
+   "acc": 51.02,
+   "ned": 0.233,
+   "img_per_s": 531.6
+  },
+  "test/SVTP": {
+   "n": 645,
+   "acc": 48.37,
+   "ned": 0.2717,
+   "img_per_s": 393.3
+  },
+  "test/CUTE80": {
+   "n": 288,
+   "acc": 40.62,
+   "ned": 0.3301,
+   "img_per_s": 230.6
+  },
+  "u14m/curve": {
+   "n": 2426,
+   "acc": 0.74,
+   "ned": 0.8423,
+   "img_per_s": 409.4
+  },
+  "u14m/multi_oriented": {
+   "n": 1369,
+   "acc": 1.31,
+   "ned": 0.9478,
+   "img_per_s": 342.7
+  },
+  "u14m/artistic": {
+   "n": 900,
+   "acc": 7.78,
+   "ned": 0.5703,
+   "img_per_s": 310.8
+  },
+  "u14m/contextless": {
+   "n": 779,
+   "acc": 33.76,
+   "ned": 0.3087,
+   "img_per_s": 250.5
+  },
+  "u14m/salient": {
+   "n": 1583,
+   "acc": 3.92,
+   "ned": 0.7723,
+   "img_per_s": 507.6
+  },
+  "u14m/multi_words": {
+   "n": 824,
+   "acc": 35.19,
+   "ned": 0.2675,
+   "img_per_s": 314.2
+  },
+  "OST/weak": {
+   "n": 2416,
+   "acc": 35.64,
+   "ned": 0.2636,
+   "img_per_s": 462.3
+  },
+  "OST/heavy": {
+   "n": 2416,
+   "acc": 21.27,
+   "ned": 0.3121,
+   "img_per_s": 766.8
+  }
+ },
+ "suites": {
+  "common": 60.67,
+  "u14m": 13.78,
+  "ost": 28.46
+ },
+ "ocrzoo_commit": "cc79597",
+ "latency_ms_bs1": 20.25
+}

@@ -1,0 +1,97 @@
+{
+ "model": "trocr-base-str",
+ "family": "transformer",
+ "training_data": "synthetic + STR benchmark training sets",
+ "params_m": 333.92,
+ "device": "cuda",
+ "torch": "2.14.1+cu126",
+ "machine": "x86_64",
+ "skipped": [
+  "u14m/general"
+ ],
+ "sample": null,
+ "limit": null,
+ "protocol": "openocr-test-filter, str36 word accuracy, arithmetic mean",
+ "sets": {
+  "test/IIIT5k": {
+   "n": 3000,
+   "acc": 93.53
+  },
+  "test/SVT": {
+   "n": 647,
+   "acc": 95.52
+  },
+  "test/IC13_857": {
+   "n": 857,
+   "acc": 98.25
+  },
+  "test/IC15_1811": {
+   "n": 1811,
+   "acc": 86.86
+  },
+  "test/SVTP": {
+   "n": 645,
+   "acc": 92.56
+  },
+  "test/CUTE80": {
+   "n": 288,
+   "acc": 90.28
+  },
+  "u14m/curve": {
+   "n": 2426,
+   "acc": 56.8,
+   "ned": 0.1893,
+   "img_per_s": 5.0
+  },
+  "u14m/multi_oriented": {
+   "n": 1369,
+   "acc": 16.29,
+   "ned": 0.6698,
+   "img_per_s": 5.3
+  },
+  "u14m/artistic": {
+   "n": 900,
+   "acc": 60.0,
+   "ned": 0.1402,
+   "img_per_s": 5.3
+  },
+  "u14m/contextless": {
+   "n": 779,
+   "acc": 32.99,
+   "ned": 0.2213,
+   "img_per_s": 3.2
+  },
+  "u14m/salient": {
+   "n": 1583,
+   "acc": 53.82,
+   "ned": 0.2112,
+   "img_per_s": 4.6
+  },
+  "u14m/multi_words": {
+   "n": 824,
+   "acc": 24.39,
+   "ned": 0.2211,
+   "img_per_s": 3.8
+  },
+  "OST/weak": {
+   "n": 2416,
+   "acc": 83.49,
+   "ned": 0.0618,
+   "img_per_s": 6.3
+  },
+  "OST/heavy": {
+   "n": 2416,
+   "acc": 75.75,
+   "ned": 0.089,
+   "img_per_s": 6.1
+  }
+ },
+ "suites": {
+  "common": 92.83,
+  "u14m": 40.72,
+  "ost": 79.62
+ },
+ "ocrzoo_commit": "cc79597",
+ "latency_ms_bs1": 155.94,
+ "note": "three runs merged; the common sets were read from the log of the first run, so ned is missing"
+}
